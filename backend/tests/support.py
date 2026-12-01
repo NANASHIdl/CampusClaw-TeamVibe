@@ -212,3 +212,8 @@ async def login(client: object, email: str) -> dict[str, object]:
     assert response.status_code == 200, response.text
     data: dict[str, object] = response.json()["data"]
     return data
+
+
+def strip_request_id(body: dict[str, object]) -> dict[str, object]:
+    """逐字节一致性比较用：request_id 每次请求必然不同。"""
+    return {k: v for k, v in body.items() if k != "request_id"}

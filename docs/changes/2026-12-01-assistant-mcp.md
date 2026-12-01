@@ -45,3 +45,30 @@
   ID-21 断言三种坏 Bearer 与无凭据基线除 request_id 外逐字节一致。
 - 测试基建两处根因修复：模型无 relationship 时 flush 不按外键排序，种子逐层 flush；
   每用例新事件循环，fixture 收尾 `dispose_engine()` 释放绑旧循环的 asyncpg 连接。
+
+## 第 2 组：智能体与技能管理（tasks 2.1–2.6）
+
+### 改了什么
+
+- 技能文件解析器 `services/skill_source.py`：空行分界、五项中文键、`#` 注释忽略；
+  缺必填/重复/未定义字段/缺正文/超长/非法工具一律 400 1001，提示指明字段与上限数值。
+- 仓储 `repositories/{agents,skills,mcp}.py`：归属条件（id + class_id）写进查询；
+  绑定整体替换；路由候选集查询（绑定且启用、编号升序）；MCP 清单整体替换/清空。
+- 服务 + API：`/api/v1/agents`（GET 列表/详情、POST 201、PUT 整体替换；教师写、
+  学生只读已启用）、`/api/v1/skills`（GET/POST/PUT/DELETE，source 提交，删除 CASCADE 清绑定）。
+  班内同名预检查给「同名」提示，唯一约束兜底（IntegrityError → 回滚 → 400）。
+- 工具引用四项校验一次落地（格式在解析器；存在/可用/清单三项查 mcp 表，
+  服务器未登记按不存在 404，未连接/不在清单 400 可读提示）——表已在第 1 组就位，
+  无需等第 6 课接通，接通前任何引用自然被拒。
+- 预置两份「解题引导」技能进 `services/seed.py`（课件原文，seed_key 幂等，A 班）。
+
+### 依据哪条规约
+
+- `openspec/.../specs/agent-skills/spec.md` AG-01 … AG-11、SK-01 … SK-06
+- `docs/specs/02-后端开发规范.md` §4 校验位置、§5 事务与幂等；AGENTS.md §1.1
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests` → **58 passed**（新增 AG-01…AG-08、SK-01…SK-06 场景用例 19 条）。
+- `ruff check app tests` / `mypy app`（63 files）/ `scripts/layout-check.sh` /
+  `scripts/docs-lint.sh` 全过。
