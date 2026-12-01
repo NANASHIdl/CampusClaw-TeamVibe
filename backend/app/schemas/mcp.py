@@ -1,0 +1,71 @@
+"""MCP 服务器与工具清单的出入参。
+
+auth_token 只进不出：入参收下存服务端，出参只有 has_auth 布尔（MC-01）。
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, field_validator
+
+from app.core.errors import ApiError, ErrorCode
+
+SERVER_NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+
+class McpServerIn(BaseModel):
+    name: str
+    base_url: str
+    auth_token: str = ""
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ApiError(ErrorCode.INVALID_PARAM, "名称不能为空")
+        if len(stripped) > 64:
+            raise ApiError(ErrorCode.INVALID_PARAM, "名称不得超过 64 字")
+        if not SERVER_NAME.fullmatch(stripped):
+            raise ApiError(
+                ErrorCode.INVALID_PARAM,
+                "服务器名须以小写字母或数字开头，可含小写字母/数字/连字符，如 campus-tools",
+            )
+        return stripped
+
+    @field_validator("base_url")
+    @classmethod
+    def _base_url(cls, value: str) -> str:
+        stripped = value.strip().rstrip("/")
+        if not stripped.startswith(("http://", "https://")):
+            raise ApiError(ErrorCode.INVALID_PARAM, "地址须以 http:// 或 https:// 开头")
+        if len(stripped) > 200:
+            raise ApiError(ErrorCode.INVALID_PARAM, "地址不得超过 200 字")
+        return stripped
+
+    @field_validator("auth_token")
+    @classmethod
+    def _auth_token(cls, value: str) -> str:
+        if len(value) > 200:
+            raise ApiError(ErrorCode.INVALID_PARAM, "令牌不得超过 200 字")
+        return value
+
+
+class McpServerOut(BaseModel):
+    id: str
+    name: str
+    base_url: str
+    connected: bool
+    has_auth: bool
+    last_error: str | None
+    tool_count: int
+    created_at: datetime
+
+
+class McpToolOut(BaseModel):
+    name: str
+    description: str
+    input_schema: dict[str, Any]

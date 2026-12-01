@@ -100,7 +100,7 @@ async def _stream_once(
     settings = get_settings()
     try:
         async with (
-            httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client,
+            httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS, trust_env=False) as client,
             client.stream("POST", url, headers=headers, json=payload) as response,
         ):
             if response.status_code >= 400:
@@ -152,7 +152,9 @@ async def stream_chat(
 async def _chat_once(url: str, headers: dict[str, str], payload: dict[str, object]) -> ChatReply:
     settings = get_settings()
     try:
-        async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
+        async with httpx.AsyncClient(
+            timeout=settings.LLM_TIMEOUT_SECONDS, trust_env=False
+        ) as client:
             response = await client.post(url, headers=headers, json=payload)
     except httpx.HTTPError:
         raise _LLMError(retryable=True) from None

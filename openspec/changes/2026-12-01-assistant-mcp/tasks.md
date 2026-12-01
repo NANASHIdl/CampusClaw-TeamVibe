@@ -40,11 +40,11 @@
 
 ## 5. MCP 服务与宿主接入
 
-- [ ] 5.1 `mcp-server/` 子项目（JSON-RPC 三方法、令牌认证、formula_hint/unit_convert、/health）
-- [ ] 5.2 Dockerfile + compose 服务 mcp-demo（同网、令牌经 .env、健康检查）
-- [ ] 5.3 `integrations/mcp.py` JSON-RPC 客户端
-- [ ] 5.4 宿主 API：登记/修改/删除/连接/断开/列工具（教师 only、令牌不回传、502 1504）
-- [ ] 5.5 连接整体替换清单；断开清空；修改地址/令牌重置连接
+- [x] 5.1 `mcp-server/` 子项目（JSON-RPC 三方法、令牌认证、formula_hint/unit_convert、/health）
+- [x] 5.2 Dockerfile + compose 服务 mcp-demo（同网、令牌经 .env、健康检查）
+- [x] 5.3 `integrations/mcp.py` JSON-RPC 客户端
+- [x] 5.4 宿主 API：登记/修改/删除/连接/断开/列工具（教师 only、令牌不回传、502 1504）
+- [x] 5.5 连接整体替换清单；断开清空；修改地址/令牌重置连接
 
 ## 6. 工具调用循环与审计
 

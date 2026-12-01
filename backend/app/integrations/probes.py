@@ -20,7 +20,7 @@ async def probe_http(url: str) -> bool:
     只有连不上、超时、或 5xx 才算 down。
     """
     try:
-        async with httpx.AsyncClient(timeout=PROBE_TIMEOUT_SECONDS) as client:
+        async with httpx.AsyncClient(timeout=PROBE_TIMEOUT_SECONDS, trust_env=False) as client:
             response = await client.get(url)
         return response.status_code < 500
     except Exception:  # 探测失败一律视为 down，不让健康检查崩掉

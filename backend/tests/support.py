@@ -259,3 +259,31 @@ def stub_stream(
                 raise ApiError(ErrorCode.LLM_UNREACHABLE)
 
     return fake
+
+
+TEST_MCP_TOKEN = "test-mcp-token-not-a-real-secret"
+
+
+def load_mcp_app() -> object:
+    """进程内加载仓库根 mcp-server/server.py 的 FastAPI 应用（不打真实端口）。"""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "mcp-server" / "server.py"
+    spec = importlib.util.spec_from_file_location("mcp_demo_server", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.app
+
+
+def mcp_asgi_client_factory() -> object:
+    """替身工厂：宿主 JSON-RPC 客户端的 httpx 流量直连进程内 mcp-server 应用。"""
+    import httpx
+
+    app = load_mcp_app()
+
+    def factory() -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=app))
+
+    return factory
