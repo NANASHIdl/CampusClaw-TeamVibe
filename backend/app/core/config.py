@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = Field(min_length=1)
     LLM_TIMEOUT_SECONDS: int = Field(default=20, ge=1)
     LLM_MAX_RETRIES: int = Field(default=1, ge=0)
+    LLM_RETRY_BACKOFF_MS: int = Field(default=500, ge=0)
     LLM_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
     LLM_MAX_TOKENS: int = Field(default=1200, ge=1)
     EMBEDDING_BASE_URL: str = ""

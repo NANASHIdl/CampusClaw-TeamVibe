@@ -99,7 +99,7 @@ def make_snippet(content: str, query: str, width: int = SNIPPET_WIDTH) -> str:
     return snippet
 
 
-def _keyword_score(content: str, query: str, grams: list[str]) -> float:
+def keyword_score(content: str, query: str, grams: list[str]) -> float:
     compact = "".join(query.split())
     if compact and compact in content:
         return 1.0
@@ -129,7 +129,7 @@ async def _keyword_hits(session: AsyncSession, class_id: str, query: str, limit:
     rows = await chunks_repo.keyword_search(session, class_id, grams)
     hits: list[Hit] = []
     for chunk, title in rows:
-        score = _keyword_score(chunk.content, query, grams)
+        score = keyword_score(chunk.content, query, grams)
         if score <= 0:
             continue
         hits.append(

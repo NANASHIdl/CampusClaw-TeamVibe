@@ -72,3 +72,45 @@
 - `pytest -q tests` → **58 passed**（新增 AG-01…AG-08、SK-01…SK-06 场景用例 19 条）。
 - `ruff check app tests` / `mypy app`（63 files）/ `scripts/layout-check.sh` /
   `scripts/docs-lint.sh` 全过。
+
+## 第 3 组：路由、检索与生成管线（tasks 3.1–3.6）
+
+### 改了什么
+
+- `services/assistant/routing.py`：词法计分路由。候选集由仓储给出（绑定且启用、编号升序），
+  关键词为提问子串得 1 分、两侧小写折叠、严格大于才替换（同分取编号小者）、零分不选、至多 1 个。
+- `services/assistant/retrieval.py`：只在绑定材料内关键词检索（`chunks.keyword_search`
+  新增 `material_ids` 参数：None=不限、空列表=空结果不退化全班）；命中技能且学科非空时
+  按「标题含学科词」再过滤；剔除空正文后取前 `ASSISTANT_TOP_K=4` 条，从 1 连续编号，
+  每条截断 `ASSISTANT_SNIPPET_CHARS=800` 字。复用第 4 课的 `build_grams` / `keyword_score`
+  （后者由私有改公开，两处内部引用同步）。
+- `integrations/llm.py`：OpenAI 兼容 `/chat/completions`，`stream_chat` yield 增量、
+  `chat` 非流式取 `tool_calls`（第 6 课工具轮用）。温度/max_tokens/超时/重试/退避全来自配置
+  （新增 `LLM_RETRY_BACKOFF_MS=500`，`.env.example` 同步键名）。仅 5xx/超时/连接失败重试；
+  流式只在首增量产出前重试，已产出后失败直接抛 1501 由上层「保留片段 + error 收尾」。
+  出站白名单校验与 embedding 同口径。日志 `llm_call` 记 attempt/model/prompt_version/latency_ms，
+  不记提示词全文与提问原文。
+- 提示词随版本入库：`app/prompts/answer_v1.md`（五段系统消息模板 + 默认角色 + 未命中固定句 +
+  解题引导硬性要求 + 落空说明句）、`app/prompts/cite_v1.md`（有/无资料两条引用规则）。
+  文件头四行 version/updated/eval/owner；`services/assistant/prompts.py` 加载器按 `## 小节` 分段，
+  缺头字段即拒绝加载。eval 行指向 `docs/eval/2026-12-01-answer-v1.md`（第 7 组评测后归档）。
+- `services/assistant/assembly.py`：五段系统消息（角色空回退默认；技能=名称+说明，名称含
+  「解题引导」追加硬性要求；第三段按有无资料二选一）；用户消息=提问+「[n] 材料《标题》切片 i」
+  编号资料（落空换一句说明）+工具返回数据位；历史窗口含本轮提问（末尾 6 条×500 字，
+  跳过空正文与非法角色，最后一条 user 换成本轮完整消息），日志 `context_built.history_count`。
+  `strip_citation_marks` 只保留指向真实命中的 `[n]`（落空全剥，伪造编号也剥）。
+- `repositories/ask_logs.py`：提问观测只记长度与结果（outcome/hits/question_len/latency_ms/
+  prompt_version），不记提问原文。
+
+### 依据哪条规约
+
+- `openspec/.../specs/assistant-stream/spec.md` CV-09 / CV-10 / CV-11 / CV-12 / CV-14 / CV-15
+- `openspec/.../specs/agent-skills/spec.md` AG-10 / AG-11
+- `docs/specs/06-AI应用规范.md` §2 调用边界、§3 提示词即代码、§4 参数锁定、§5 超时降级、§6 不编造
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests` → **88 passed**（新增路由 7 条、组装/提示词 11 条、LLM 重试/白名单 7 条、
+  绑定检索/ask_logs 5 条，共 30 条；LLM 全用替身，不打外网）。
+- `ruff check app tests` / `ruff format --check` / `mypy app`（70 files）/
+  `scripts/layout-check.sh` / `scripts/docs-lint.sh` 全过。
