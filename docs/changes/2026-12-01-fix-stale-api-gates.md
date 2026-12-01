@@ -40,11 +40,19 @@ alembic upgrade head && alembic check && alembic downgrade -1 && alembic upgrade
 检查项一个没少，只是把库准备到 check 要求的状态。此改动属门禁文件，已按 AGENTS.md §2
 提交项目所有者评审确认（2026-12-01），`.gates.sha256` 已随之重算。
 
+### 3. 依赖漏洞：dnspython 2.9.0 → 2.9.2
+
+PR 首轮 CI 红在「依赖漏洞扫描」：`pip-audit` 检出 dnspython 2.9.0 的 CVE-2026-128089
+（2026-11-05 之后新披露，修复版本 2.9.2）。`requirements.lock` 升到 2.9.2 并注明原因。
+升级后本机复验：`pip-audit -r backend/requirements.lock` → No known vulnerabilities found；
+`npm audit --omit=dev --audit-level=high` → found 0 vulnerabilities；
+pytest 33 passed、ruff、mypy 均不受影响。
+
 ## 依据哪条规约
 
 - `docs/specs/04-测试规范.md`：用例来源写 Scenario 编号、按 URL 路径分目录、断言要断值
 - `openspec/.../specs/identity/spec.md` ID-08、`retrieval/spec.md` RT-12、`platform-core/spec.md` PC-15
-- `docs/specs/03-安全开发规范.md` §1 默认拒绝
+- `docs/specs/03-安全开发规范.md` §1 默认拒绝、§9 依赖漏洞扫描
 - `AGENTS.md` §2：门禁文件改动人审 + 重算摘要
 
 ## 怎么验证（本机实测输出）
