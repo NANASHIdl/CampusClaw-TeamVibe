@@ -89,6 +89,8 @@ class Settings(BaseSettings):
     # ---- 会话 ----
     SESSION_SECRET: str = Field(min_length=32)
     SESSION_TTL_MINUTES: int = Field(default=720, ge=1)
+    # Bearer 令牌有效期（第 5 课双凭据）；Cookie 仍按 SESSION_TTL_MINUTES
+    SESSION_TTL_SECONDS: int = Field(default=86400, ge=1)
     SESSION_COOKIE_NAME: str = "cc_session"
     # 登录失败限制：5 次锁 15 分钟（03 §10）
     LOGIN_MAX_FAILS: int = Field(default=5, ge=1)
@@ -100,6 +102,8 @@ class Settings(BaseSettings):
     LLM_MODEL: str = Field(min_length=1)
     LLM_TIMEOUT_SECONDS: int = Field(default=20, ge=1)
     LLM_MAX_RETRIES: int = Field(default=1, ge=0)
+    LLM_TEMPERATURE: float = Field(default=0.2, ge=0.0, le=2.0)
+    LLM_MAX_TOKENS: int = Field(default=1200, ge=1)
     EMBEDDING_BASE_URL: str = ""
     EMBEDDING_API_KEY: str = ""
     EMBEDDING_MODEL: str = Field(min_length=1)
@@ -110,6 +114,22 @@ class Settings(BaseSettings):
     # ---- 检索 ----
     SEARCH_VECTOR_MIN: float = Field(default=0.35, ge=0.0, le=1.0)
     SEARCH_TOP_K: int = Field(default=8, ge=1, le=50)
+
+    # ---- 助手（第 5 课：上下文/检索/标题/SSE 节奏）----
+    ASSISTANT_CONTEXT_MESSAGES: int = Field(default=6, ge=1, le=20)
+    ASSISTANT_CONTEXT_CHARS: int = Field(default=500, ge=1)
+    ASSISTANT_TOP_K: int = Field(default=4, ge=1, le=20)
+    ASSISTANT_SNIPPET_CHARS: int = Field(default=800, ge=1)
+    ASSISTANT_TITLE_CHARS: int = Field(default=24, ge=1, le=30)
+    ASSISTANT_PING_SECONDS: int = Field(default=15, ge=1)
+    ASSISTANT_FIRST_DELTA_TIMEOUT: int = Field(default=30, ge=1)
+
+    # ---- MCP（第 6 课：上限/超时/截断/审计）----
+    MCP_CALL_TIMEOUT_SECONDS: int = Field(default=10, ge=1)
+    MCP_MAX_ROUNDS: int = Field(default=3, ge=0)
+    MCP_MAX_CALLS: int = Field(default=6, ge=0)
+    MCP_RESULT_MAX_CHARS: int = Field(default=800, ge=1)
+    MCP_AUDIT_LIMIT: int = Field(default=50, ge=1, le=200)
 
     # ---- 上传与切片 ----
     # 落盘根目录。容器内映射到数据卷，README 的「down 之后数据还在」靠它（第 3 课）

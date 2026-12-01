@@ -1,0 +1,123 @@
+"""POST /api/v1/auth/login 与 /auth/logout：双凭据场景。
+
+规约依据：openspec/changes/2026-12-01-assistant-mcp/specs/identity/spec.md ID-20 … ID-26
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+
+import pytest
+from app.core.security import issue_bearer_token
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.exc import DBAPIError
+
+from tests.support import World, login
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _strip_request_id(body: dict[str, object]) -> dict[str, object]:
+    return {k: v for k, v in body.items() if k != "request_id"}
+
+
+async def test_id20_login_issues_cookie_and_bearer(client: AsyncClient, world: World) -> None:
+    data = await login(client, "student-a@campus.test")
+    token = str(data["access_token"])
+    assert len(token.split(".")) == 3
+    assert data["expires_in"] == 86400
+    assert "cc_session" in client.cookies
+
+    # 全新客户端只带 Bearer（不带 Cookie）也能通过
+    from app.main import app
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as bearer_client:
+        me = await bearer_client.get("/api/v1/me")
+    assert me.status_code == 200
+    assert me.json()["data"]["class_id"] == world.class_a
+
+
+async def test_id21_invalid_bearer_forms(client: AsyncClient, world: World) -> None:
+    data = await login(client, "student-a@campus.test")
+    good = str(data["access_token"])
+    header_b64, payload_b64, _sig = good.split(".")
+
+    # 1) 签名被篡改
+    tampered = f"{header_b64}.{payload_b64}.{'A' * 43}"
+    # 2) 算法非 HS256
+    wrong_alg = _b64(json.dumps({"alg": "HS512", "typ": "JWT"}).encode()) + f".{payload_b64}.x"
+    # 3) 缺 jti 声明
+    payload = json.loads(base64.urlsafe_b64decode(payload_b64 + "=="))
+    del payload["jti"]
+    missing_claim = f"{header_b64}.{_b64(json.dumps(payload).encode())}.x"
+
+    from app.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as clean:
+        baseline = await clean.get("/api/v1/me")
+        assert baseline.status_code == 401
+        for bad in (tampered, wrong_alg, missing_claim):
+            response = await clean.get("/api/v1/me", headers={"Authorization": f"Bearer {bad}"})
+            assert response.status_code == 401
+            body = response.json()
+            assert body["code"] == 1101
+            assert body["data"] is None
+            assert _strip_request_id(body) == _strip_request_id(baseline.json())
+
+
+async def test_id22_expired_bearer(client: AsyncClient, world: World) -> None:
+    expired = issue_bearer_token(world.student_a, "01HQ0000000000000000000000", "t" * 40, -10)
+    from app.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as clean:
+        response = await clean.get("/api/v1/me", headers={"Authorization": f"Bearer {expired}"})
+    assert response.status_code == 401
+    assert response.json()["code"] == 1101
+
+
+async def test_id23_logout_revokes_both(client: AsyncClient, world: World) -> None:
+    data = await login(client, "student-a@campus.test")
+    token = str(data["access_token"])
+
+    logout = await client.post("/api/v1/auth/logout", headers={"Authorization": f"Bearer {token}"})
+    assert logout.status_code == 200
+
+    via_bearer = await client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+    assert via_bearer.status_code == 401
+    # Cookie 也随会话行删除而失效（client 仍带着登录时的 Cookie）
+    via_cookie = await client.get("/api/v1/me")
+    assert via_cookie.status_code == 401
+
+
+async def test_id25_db_unreachable_bearer(
+    client: AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = await login(client, "student-a@campus.test")
+    token = str(data["access_token"])
+
+    async def _down(*args: object, **kwargs: object) -> None:
+        raise DBAPIError("SELECT 1", {}, Exception("connection refused"))
+
+    monkeypatch.setattr("app.core.deps.resolve_principal_bearer", _down)
+    from app.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as clean:
+        response = await clean.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 503
+    assert response.json()["code"] == 1503
+    assert response.json()["message"] == "服务暂时不可用，请稍后再试"
+
+
+async def test_login_wrong_password_still_401(client: AsyncClient, world: World) -> None:
+    response = await client.post(
+        "/api/v1/auth/login", json={"email": "student-a@campus.test", "password": "WrongPass!123"}
+    )
+    assert response.status_code == 401
+    assert response.json()["message"] == "邮箱或口令不正确"

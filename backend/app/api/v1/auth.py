@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Request, Response
 
 from app.core.config import get_settings
-from app.core.deps import DbSession, get_current_user, get_session_token, session_cookie_name
+from app.core.deps import CurrentUser, DbSession, get_session_token, session_cookie_name
 from app.core.errors import ApiError, ErrorCode, success
 from app.schemas import ClassBrief, LoginIn, LoginOut
 from app.services import auth as auth_service
@@ -53,19 +53,25 @@ async def login(
         role=principal.role,
         class_id=principal.class_id,
         classes=[ClassBrief(id=cid, name=name, role=role) for cid, name, role in principal.classes],
+        access_token=result.access_token,
+        expires_in=settings.SESSION_TTL_SECONDS,
     )
     return success(request, body)
 
 
 @router.post(
     "/logout",
-    summary="注销（注销即服务端吊销，旧令牌立刻失效）",
-    dependencies=[Depends(get_current_user)],
+    summary="注销（注销即服务端吊销，Cookie 与 Bearer 同时失效）",
 )
-async def logout(request: Request, response: Response, session: DbSession) -> dict[str, Any]:
+async def logout(
+    request: Request, response: Response, session: DbSession, principal: CurrentUser
+) -> dict[str, Any]:
     token = get_session_token(request)
-    if not token:
+    if token:
+        await auth_service.logout(session, token)
+    elif principal.session_id:
+        await auth_service.logout_by_session_id(session, principal.session_id)
+    else:
         raise ApiError(ErrorCode.UNAUTHENTICATED)
-    await auth_service.logout(session, token)
     response.delete_cookie(key=session_cookie_name(), path="/")
     return success(request, {"logged_out": True})

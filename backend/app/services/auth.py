@@ -26,7 +26,9 @@ from app.core.ids import new_ulid
 from app.core.security import (
     hash_password,
     hash_session_token,
+    issue_bearer_token,
     new_session_token,
+    verify_bearer_token,
     verify_password,
 )
 from app.models import AuthSession, LoginAttempt
@@ -53,12 +55,15 @@ class Principal:
     class_id: str | None
     role: str
     classes: tuple[tuple[str, str, str], ...]  # (class_id, name, role)
+    # 会话行编号（Bearer 的 jti）；注销时按它吊销
+    session_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class LoginResult:
     principal: Principal
     token: str
+    access_token: str
     expires_at: datetime
 
 
@@ -85,7 +90,11 @@ def _lock_remaining_seconds(attempt: LoginAttempt) -> int:
 
 
 async def _build_principal(
-    session: AsyncSession, user_id: str, display_name: str, class_id: str | None
+    session: AsyncSession,
+    user_id: str,
+    display_name: str,
+    class_id: str | None,
+    session_id: str = "",
 ) -> Principal:
     memberships = await classes_repo.list_user_classes(session, user_id)
     classes = tuple((room.id, room.name, membership.role) for membership, room in memberships)
@@ -100,6 +109,7 @@ async def _build_principal(
         class_id=class_id,
         role=role,
         classes=classes,
+        session_id=session_id,
     )
 
 
@@ -132,10 +142,14 @@ async def login(session: AsyncSession, email: str, password: str, ip: str) -> Lo
     class_id = memberships[0][0].class_id if memberships else None
 
     token = new_session_token()
-    expires_at = _now() + timedelta(minutes=settings.SESSION_TTL_MINUTES)
+    # 会话行同时承载 Cookie 与 Bearer：行寿命取两者较大值，
+    # Cookie 的浏览器侧寿命仍由 max_age=SESSION_TTL_MINUTES 控制
+    ttl_seconds = max(settings.SESSION_TTL_MINUTES * 60, settings.SESSION_TTL_SECONDS)
+    expires_at = _now() + timedelta(seconds=ttl_seconds)
+    auth_session_id = new_ulid()
     session.add(
         AuthSession(
-            id=new_ulid(),
+            id=auth_session_id,
             user_id=user.id,
             class_id=class_id,
             token_hash=hash_session_token(token),
@@ -145,9 +159,16 @@ async def login(session: AsyncSession, email: str, password: str, ip: str) -> Lo
     )
     await session.commit()
 
-    principal = await _build_principal(session, user.id, user.display_name, class_id)
+    access_token = issue_bearer_token(
+        user.id, auth_session_id, settings.SESSION_SECRET, settings.SESSION_TTL_SECONDS
+    )
+    principal = await _build_principal(
+        session, user.id, user.display_name, class_id, auth_session_id
+    )
     logger.info("login_succeeded", extra={"user_id": user.id, "class_id": class_id})
-    return LoginResult(principal=principal, token=token, expires_at=expires_at)
+    return LoginResult(
+        principal=principal, token=token, access_token=access_token, expires_at=expires_at
+    )
 
 
 async def _record_failure(
@@ -175,6 +196,12 @@ async def logout(session: AsyncSession, token: str) -> None:
     await session.commit()
 
 
+async def logout_by_session_id(session: AsyncSession, session_id: str) -> None:
+    """Bearer 注销：按 jti 删行，Cookie 与 Bearer 同时失效（ID-23）。"""
+    await auth_repo.delete_by_id(session, session_id)
+    await session.commit()
+
+
 async def resolve_principal(session: AsyncSession, token: str) -> Principal | None:
     """由令牌还原当前主体。会话不存在 / 已过期一律返回 None（由 deps 转 401）。"""
     if not token:
@@ -195,7 +222,32 @@ async def resolve_principal(session: AsyncSession, token: str) -> Principal | No
     if user is None or not user.is_active:
         return None
 
-    return await _build_principal(session, user.id, user.display_name, record.class_id)
+    return await _build_principal(session, user.id, user.display_name, record.class_id, record.id)
+
+
+async def resolve_principal_bearer(session: AsyncSession, token: str) -> Principal | None:
+    """Bearer 校验链：签名/声明 → jti 查会话行（不存在=已吊销）→ 用户 active。
+
+    角色与班级仍从服务端行读取，令牌 payload 里没有也不采信任何角色/班级声明。
+    """
+    settings = get_settings()
+    claims = verify_bearer_token(token, settings.SESSION_SECRET)
+    if claims is None:
+        return None
+
+    record = await auth_repo.get_by_id(session, claims.jti)
+    if record is None or record.user_id != claims.sub:
+        return None
+    if _as_utc(record.expires_at) <= _now():
+        await auth_repo.delete_by_id(session, record.id)
+        await session.commit()
+        return None
+
+    user = await users_repo.get_by_id(session, record.user_id)
+    if user is None or not user.is_active:
+        return None
+
+    return await _build_principal(session, user.id, user.display_name, record.class_id, record.id)
 
 
 def _mask(email: str) -> str:

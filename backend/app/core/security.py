@@ -9,9 +9,14 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
+import json
 import secrets
+import time
+from dataclasses import dataclass
+from typing import Any
 
 import bcrypt
 
@@ -54,3 +59,70 @@ def new_join_code(length: int = 8) -> str:
     """入班码：去掉容易看错的 0/O/1/I，只用不易混淆的字符集。"""
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+# ---- Bearer JWT（HS256，第 5 课双凭据）----
+# 不新增依赖：签发/校验用标准库手写。payload 只放 sub/jti/iat/exp，
+# 角色与班级一律由服务端按 sub 查行，令牌里不写（课件与仓库硬约束的共同要求）。
+
+
+@dataclass(frozen=True, slots=True)
+class BearerClaims:
+    sub: str
+    jti: str
+    exp: int
+
+
+def _b64url_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(part: str) -> bytes:
+    padding = "=" * (-len(part) % 4)
+    return base64.urlsafe_b64decode(part + padding)
+
+
+def issue_bearer_token(user_id: str, jti: str, secret: str, ttl_seconds: int) -> str:
+    """签发 HS256 令牌。jti 即 auth_sessions 行编号，删行即吊销。"""
+    now = int(time.time())
+    header = _b64url_encode(json.dumps({"alg": "HS256", "typ": "JWT"}).encode("utf-8"))
+    payload = _b64url_encode(
+        json.dumps({"sub": user_id, "jti": jti, "iat": now, "exp": now + ttl_seconds}).encode(
+            "utf-8"
+        )
+    )
+    signing_input = f"{header}.{payload}".encode("ascii")
+    signature = _b64url_encode(
+        hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    )
+    return f"{header}.{payload}.{signature}"
+
+
+def verify_bearer_token(token: str, secret: str) -> BearerClaims | None:
+    """校验签名/算法/必备声明/有效期。任何一项不满足返回 None（由上层转 401）。"""
+    parts = token.split(".")
+    if len(parts) != 3 or any(not part for part in parts):
+        return None
+    header_b64, payload_b64, signature_b64 = parts
+    try:
+        header: Any = json.loads(_b64url_decode(header_b64))
+        payload: Any = json.loads(_b64url_decode(payload_b64))
+        signature = _b64url_decode(signature_b64)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(header, dict) or header.get("alg") != "HS256":
+        return None
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    expected = hmac.new(secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    if not hmac.compare_digest(signature, expected):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    sub = payload.get("sub")
+    jti = payload.get("jti")
+    exp = payload.get("exp")
+    if not isinstance(sub, str) or not sub or not isinstance(jti, str) or not jti:
+        return None
+    if not isinstance(exp, int) or isinstance(exp, bool) or exp <= int(time.time()):
+        return None
+    return BearerClaims(sub=sub, jti=jti, exp=exp)

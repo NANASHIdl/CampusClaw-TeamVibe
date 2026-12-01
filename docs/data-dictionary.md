@@ -108,49 +108,133 @@
 | 字段 | 类型 | 约束 | 含义 | 敏感级 |
 | --- | --- | --- | --- | --- |
 | `id` | CHAR(26) | PK | 会话标识，即 `session_id` | 内部 |
-| `class_id` | CHAR(26) | NOT NULL | 所属班级 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级 | 内部 |
 | `user_id` | CHAR(26) | FK users.id, NOT NULL | 发起人；历史会话只本人可见 | 敏感 |
-| `title` | VARCHAR(60) | NOT NULL | 取首个问题前 30 字 | 敏感 |
+| `agent_id` | CHAR(26) | FK tutor_agents.id, NOT NULL | 建会话时选定的智能体，此后不变 | 内部 |
+| `title` | VARCHAR(30) | NOT NULL DEFAULT '新会话' | 首轮提问取前 24 字覆盖占位串 | 敏感 |
 | `closed_at` | TIMESTAMPTZ | NULL | 关闭时间，关闭后不可再提问 | 内部 |
 
-索引：`(user_id, created_at DESC, id DESC)`。
+索引：`(user_id, updated_at)`（列表按 updated_at 倒序）、`(class_id)`。
 
 ## messages — 消息
 
 | 字段 | 类型 | 约束 | 含义 | 敏感级 |
 | --- | --- | --- | --- | --- |
-| `id` | CHAR(26) | PK | 消息标识 | 内部 |
-| `session_id` | CHAR(26) | FK sessions.id, NOT NULL | 所属会话 | 内部 |
+| `id` | CHAR(26) | PK | 消息标识（ULID 时序即说话顺序） | 内部 |
+| `session_id` | CHAR(26) | FK sessions.id CASCADE, NOT NULL | 所属会话 | 内部 |
 | `role` | VARCHAR(10) | CHECK IN ('user','assistant') | 说话方 | 内部 |
 | `content` | TEXT | NOT NULL | 正文；助手正文带 `[n]` 编号 | 敏感 |
-| `citations` | JSONB | NULL | 出处数组，结构见下 | 敏感 |
+| `citations_json` | TEXT | NULL | 出处数组 JSON，结构见下；仅助手消息 | 敏感 |
+| `skill_name` | VARCHAR(32) | NULL | 本次命中的技能名；仅助手消息 | 内部 |
 | `prompt_version` | INTEGER | NULL | 生成该回答的提示词版本 | 内部 |
-| `truncated` | BOOLEAN | NOT NULL DEFAULT false | 是否因长度上限被截断 | 内部 |
+| `truncated` | BOOLEAN | NOT NULL DEFAULT false | 流式中途失败时以已生成部分落库 | 内部 |
 
-`citations` 元素结构（由服务端按命中结果生成，不采信模型输出）：
+`citations_json` 元素结构（由服务端按命中结果生成，不采信模型输出）：
 
 ```json
 { "n": 1, "material_id": "01HQ...", "chunk_index": 3, "title": "第三章 复杂度", "snippet": "……" }
 ```
 
-只增不改：对消息的「修改」一律新增行。
+只增不改：对消息的「修改」一律新增行。索引：`(session_id, id)`。
 
 ## ask_logs — 提问日志
 
 | 字段 | 类型 | 约束 | 含义 | 敏感级 |
 | --- | --- | --- | --- | --- |
 | `id` | CHAR(26) | PK | 日志标识 | 内部 |
-| `class_id` | CHAR(26) | NOT NULL | 所属班级 | 内部 |
-| `user_id` | CHAR(26) | NOT NULL | 提问人 | 敏感 |
-| `session_id` | CHAR(26) | NULL | 关联会话 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级 | 内部 |
+| `user_id` | CHAR(26) | FK users.id, NOT NULL | 提问人 | 敏感 |
+| `session_id` | CHAR(26) | FK sessions.id, NOT NULL | 关联会话 | 内部 |
 | `question_len` | INTEGER | NOT NULL | 提问字符数（**不存原文**） | 内部 |
-| `question_sha8` | CHAR(8) | NOT NULL | 提问 SHA256 前 8 位，用于去重统计 | 内部 |
-| `mode` | VARCHAR(10) | CHECK IN ('keyword','vector','hybrid') | 检索模式 | 内部 |
 | `hits` | INTEGER | NOT NULL | 命中切片数 | 内部 |
 | `latency_ms` | INTEGER | NOT NULL | 端到端耗时 | 内部 |
-| `outcome` | VARCHAR(12) | CHECK IN ('answered','no_hit','failed') | 结果分类 | 内部 |
+| `prompt_version` | INTEGER | NULL | 本次使用的提示词版本 | 内部 |
+| `outcome` | VARCHAR(10) | CHECK IN ('ok','no_hit','failed') | 结果分类 | 内部 |
 
-只增不改。教师端 `/console/ask-logs` 读这张表，**不读 `messages`**，避免把学生提问原文暴露给非本人。
+只增不改。教师端读这张表，**不读 `messages`**，避免把学生提问原文暴露给非本人。
+
+## tutor_agents — 智能体
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `id` | CHAR(26) | PK | 智能体标识 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级；跨班不可见 | 内部 |
+| `name` | VARCHAR(64) | NOT NULL, UNIQUE(class_id,name) | 名称，班内唯一 | 内部 |
+| `prompt` | TEXT | NOT NULL DEFAULT '' | 角色提示词 ≤2000 字；空=回退默认角色 | 内部 |
+| `enabled` | BOOLEAN | NOT NULL DEFAULT true | 停用后学生列不到选不了；已有会话不受影响 | 内部 |
+
+## skills — 技能
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `id` | CHAR(26) | PK | 技能标识 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级 | 内部 |
+| `name` | VARCHAR(32) | NOT NULL, UNIQUE(class_id,name) | 名称；含「解题引导」触发不给最终答案 | 内部 |
+| `trigger_text` | VARCHAR(120) | NOT NULL | 适用条件，按逗号/顿号/分号/竖线切词计分 | 内部 |
+| `description` | TEXT | NOT NULL | 空行以下正文 ≤2000 字，整段进系统消息 | 内部 |
+| `tools_json` | TEXT | NOT NULL DEFAULT '[]' | 工具列表 JSON：knowledge_search 或 工具名@服务器名 | 内部 |
+| `source_text` | TEXT | NOT NULL | 教师提交的整份文件 ≤8000 字，可取回再编辑 | 内部 |
+| `subject_text` | VARCHAR(32) | NOT NULL DEFAULT '' | 资料范围；非空时检索结果按标题含该词再过滤 | 内部 |
+| `enabled` | BOOLEAN | NOT NULL DEFAULT true | 停用即不参与路由 | 内部 |
+| `seed_key` | VARCHAR(64) | NULL, UNIQUE | 预置技能幂等键；教师自建为 NULL | 内部 |
+
+## tutor_agent_skills — 智能体×技能绑定
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `agent_id` | CHAR(26) | PK, FK tutor_agents.id CASCADE | 智能体 | 内部 |
+| `skill_id` | CHAR(26) | PK, FK skills.id CASCADE | 技能；只能绑本班 | 内部 |
+
+## tutor_agent_materials — 智能体×材料绑定
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `agent_id` | CHAR(26) | PK, FK tutor_agents.id CASCADE | 智能体 | 内部 |
+| `material_id` | CHAR(26) | PK, FK materials.id CASCADE | 材料；只能绑本班；空绑定合法 | 内部 |
+
+绑定是关系不是快照：教师改绑定，下一次提问即按新关系作答。
+
+## mcp_servers — MCP 服务器登记
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `id` | CHAR(26) | PK | 服务器标识 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级 | 内部 |
+| `name` | VARCHAR(64) | NOT NULL, UNIQUE(class_id,name) | 服务器名（引用 @ 右侧），班内唯一 | 内部 |
+| `base_url` | VARCHAR(200) | NOT NULL | 如 http://mcp-demo:8090 | 内部 |
+| `auth_token` | TEXT | NOT NULL DEFAULT '' | 服务端专用令牌；响应只回 has_auth 布尔 | 机密 |
+| `connected` | BOOLEAN | NOT NULL DEFAULT false | 最近一次连接是否成功 | 内部 |
+| `last_error` | VARCHAR(200) | NULL | 连接失败的可读原因 | 内部 |
+
+## mcp_tools — 工具清单缓存
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `id` | CHAR(26) | PK | 清单项标识 | 内部 |
+| `server_id` | CHAR(26) | FK mcp_servers.id CASCADE, NOT NULL | 所属服务器 | 内部 |
+| `name` | VARCHAR(64) | NOT NULL, UNIQUE(server_id,name) | 工具名 | 内部 |
+| `description` | TEXT | NOT NULL DEFAULT '' | 发现结果原样，进提示词供模型判断 | 内部 |
+| `input_schema_json` | TEXT | NOT NULL DEFAULT '{}' | JSON Schema；模型填参、宿主校验共用 | 内部 |
+
+清单＝最近一次成功发现结果：连接整体替换，断开清空。
+
+## mcp_tool_calls — 工具调用记录
+
+| 字段 | 类型 | 约束 | 含义 | 敏感级 |
+| --- | --- | --- | --- | --- |
+| `id` | CHAR(26) | PK | 记录标识 | 内部 |
+| `class_id` | CHAR(26) | FK classes.id, NOT NULL | 所属班级；查询只返回本班 | 内部 |
+| `server_name` | VARCHAR(64) | NOT NULL | 服务器名快照（删除后仍可展示） | 内部 |
+| `tool_name` | VARCHAR(64) | NOT NULL | 工具名 | 内部 |
+| `tool_ref` | VARCHAR(140) | NOT NULL | 工具名@服务器名 | 内部 |
+| `status` | VARCHAR(10) | CHECK IN ('ok','rejected','error') | 成功/被拒/出错 | 内部 |
+| `detail` | TEXT | NOT NULL DEFAULT '' | 成功=返回节选；失败=原因 | 内部 |
+| `user_id` | CHAR(26) | FK users.id, NOT NULL | 触发人 | 敏感 |
+| `session_id` | CHAR(26) | FK sessions.id, NOT NULL | 所在会话 | 内部 |
+| `round` | INTEGER | NOT NULL DEFAULT 1 | 本次提问的第几轮调用 | 内部 |
+
+只增不改；无修改/删除接口。服务器已不存在时的调用无处归属，不写记录。
+索引：`(class_id, created_at)`。
 
 ---
 
