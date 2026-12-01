@@ -51,12 +51,13 @@ test-api:
 	$(require_backend)
 	@cd backend && pytest -q tests
 
+# check 要求库已在 head（CI 的 postgres 服务每次都是空库），所以先 upgrade 再 check
 api-migrate:
 	$(require_backend)
 	@if [ -z "$$(ls backend/migrations/versions/*.py 2>/dev/null)" ]; then \
 	  echo "· 骨架期无迁移文件（第 2 组起有），跳过 alembic"; \
 	 else \
-	  cd backend && alembic check && alembic downgrade -1 && alembic upgrade head; \
+	  cd backend && alembic upgrade head && alembic check && alembic downgrade -1 && alembic upgrade head; \
 	 fi
 
 # ---------- 前端 ----------
