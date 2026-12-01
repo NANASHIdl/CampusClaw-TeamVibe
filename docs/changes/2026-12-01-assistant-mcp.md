@@ -281,3 +281,18 @@
   「工具调用 formula_hint@campus-tools · 已执行」标签；控制台无 error/warn。
 - 其余门禁：web-lint/web-types/web-test（12）/fmt-check/layout/secret-scan/
   spec-lint --strict/docs-lint/gate-tamper 全过；e2e 空跑（无 playwright 用例，按 Makefile 约定）。
+
+## 后续小修（PR 合并前，浏览器实测发现）
+
+1. **智能体页分页报错（缺陷）**：`AgentsView.vue` 用 `page_size: 100` 拉资料做绑定
+   选择，后端上限 50（02 §8 越界即 1004 不钳位），`Promise.all` 整体失败导致
+   /agents 页只显示「分页参数不合法」且列表为空。修复：按 50/页逐页取齐全量
+   （`loadAllMaterials`），不放宽后端校验。验证：eslint/vue-tsc/vitest(12)/prettier
+   全过；重建 web 镜像后浏览器实测 /agents 列表正常、编辑弹窗材料下拉含本班全部
+   3 份资料、控制台无 error/warn。
+2. **登录页「测试账号」一键填入失败（本机配置问题，非代码缺陷）**：前端演示邮箱
+   固定为 teacher@pku.edu.cn / student@pku.edu.cn（+b 派生 2 班），本机 `.env` 曾把
+   SEED_*_EMAIL 写成 @campus.local，账号不存在故登录必失败；口令本身已由 compose
+   注入无误。处置：本机 `.env` 改回一致邮箱并重启 api 补种（.env 不入库），四个账号
+   API 登录全 200、浏览器一键填入登录成功。仓库级防再犯：`.env.example` 预置账号段
+   补注释，写明演示邮箱必须与登录页一致及口令注入链路。

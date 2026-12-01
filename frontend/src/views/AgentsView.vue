@@ -72,18 +72,33 @@ async function save(): Promise<void> {
   }
 }
 
+// 后端单页上限 50（02 §8 越界即 1004），绑定选择需要全量资料，只能逐页取齐
+async function loadAllMaterials(): Promise<Material[]> {
+  const items: Material[] = []
+  let page = 1
+  let total = Number.POSITIVE_INFINITY
+  while (items.length < total) {
+    const result = await listMaterials({ page, page_size: 50 })
+    total = result.total
+    if (result.items.length === 0) break
+    items.push(...result.items)
+    page += 1
+  }
+  return items
+}
+
 onMounted(async () => {
   if (!isTeacher.value) return
   loading.value = true
   try {
-    const [agentList, skillList, materialPage] = await Promise.all([
+    const [agentList, skillList, materialList] = await Promise.all([
       listAgents(),
       listSkills(),
-      listMaterials({ page: 1, page_size: 100 }),
+      loadAllMaterials(),
     ])
     agents.value = agentList
     skills.value = skillList
-    materials.value = materialPage.items
+    materials.value = materialList
   } catch (error) {
     errorText.value = (error as ApiError).message
   } finally {
