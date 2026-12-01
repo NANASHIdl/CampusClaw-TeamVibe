@@ -32,11 +32,11 @@
 
 ## 4. 流式会话 API 与前端
 
-- [ ] 4.1 `/api/v1/sessions` 列表/新建/读取（双重过滤、标题 24 字、停用智能体不影响已有会话）
-- [ ] 4.2 `POST /{id}/messages` SSE（meta/delta/ping/done/error、首 delta 30s、中途失败 truncated）
-- [ ] 4.3 前端 `/ask`：fetch POST 解帧、逐段渲染、引用可点开、会话列表
-- [ ] 4.4 前端教师页：智能体管理（绑定技能/材料）、技能管理（source 编辑）
-- [ ] 4.5 Swagger 补齐新增接口（summary/响应模型/错误说明）
+- [x] 4.1 `/api/v1/sessions` 列表/新建/读取（双重过滤、标题 24 字、停用智能体不影响已有会话）
+- [x] 4.2 `POST /{id}/messages` SSE（meta/delta/ping/done/error、首 delta 30s、中途失败 truncated）
+- [x] 4.3 前端 `/ask`：fetch POST 解帧、逐段渲染、引用可点开、会话列表
+- [x] 4.4 前端教师页：智能体管理（绑定技能/材料）、技能管理（source 编辑）
+- [x] 4.5 Swagger 补齐新增接口（summary/响应模型/错误说明）
 
 ## 5. MCP 服务与宿主接入
 

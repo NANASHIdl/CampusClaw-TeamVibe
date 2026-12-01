@@ -1,64 +1,95 @@
-"""提问与会话接口用例（业务实现尚未落地，仍是空壳）。
+"""GET /api/v1/sessions：列表隔离、单读归属与消息回放。
 
-覆盖的 Scenario：
-- PC-15 骨架期业务路由返回 501 + code=1500 + message="未实现"（前置条件：带有效会话）
-- 未登录访问受保护接口返回 401 + code=1101（docs/specs/03 §1 默认拒绝）
+规约依据：assistant-stream/spec.md CV-05；AGENTS.md §1.1（1201/1301 同体异码）
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-
-import pytest
-from app.core.deps import get_current_user
-from app.services.auth import Principal
-from fastapi import Request
 from httpx import AsyncClient
 
-pytestmark = pytest.mark.asyncio
+from tests.support import World, login, strip_request_id
 
 
-@pytest.fixture
-async def authed_client(client: AsyncClient) -> AsyncIterator[AsyncClient]:
-    """PC-15 的前置条件是「带有效会话」：用替身满足会话解析，不依赖真实数据库。"""
-    from app.main import app
-
-    principal = Principal(
-        user_id="01HQ7Z3K9V2M4T8R6B1C0X5DNP",
-        display_name="测试教师",
-        class_id="01HQ7Z3K9V2M4T8R6B1C0X5DNQ",
-        role="teacher",
-        classes=(("01HQ7Z3K9V2M4T8R6B1C0X5DNQ", "测试班", "teacher"),),
-    )
-
-    async def _resolve(request: Request) -> Principal:
-        request.state.user_id = principal.user_id
-        request.state.class_id = principal.class_id
-        return principal
-
-    app.dependency_overrides[get_current_user] = _resolve
-    yield client
-    app.dependency_overrides.pop(get_current_user, None)
+async def _create_session(client: AsyncClient, agent_id: str) -> str:
+    response = await client.post("/api/v1/sessions", json={"agent_id": agent_id})
+    assert response.status_code == 201
+    return str(response.json()["data"]["id"])
 
 
-async def test_sessions_stub_returns_501_with_valid_session(authed_client: AsyncClient) -> None:
-    """PC-15：未实现的能力返回 501 而不是 404，避免被误认为路由没挂上。"""
-    response = await authed_client.get("/api/v1/sessions")
+async def test_cv05_other_and_cross_class_indistinguishable(
+    client: AsyncClient, world: World
+) -> None:
+    await login(client, "teacher-a@campus.test")
+    teacher_session = await _create_session(client, world.agent_a)
 
-    assert response.status_code == 501
-    body = response.json()
-    assert body["code"] == 1500
-    assert body["message"] == "未实现"
-    assert body["data"] is None
-    assert len(body["request_id"]) == 26
-    assert response.headers["X-Request-ID"] == body["request_id"]
+    await login(client, "student-b@campus.test")
+    cross_session = await _create_session(client, world.agent_b)
+
+    await login(client, "student-a@campus.test")
+    missing = "01HQ0000000000000000000000"
+    results = []
+    for session_id in (teacher_session, cross_session, missing):
+        response = await client.get(f"/api/v1/sessions/{session_id}")
+        assert response.status_code == 404
+        results.append(response.json())
+
+    assert results[0]["code"] == 1201
+    assert results[1]["code"] == 1201
+    assert results[2]["code"] == 1301
+    stripped = [
+        {k: v for k, v in strip_request_id(body).items() if k != "code"} for body in results
+    ]
+    assert stripped[0] == stripped[1] == stripped[2]
 
 
-async def test_sessions_without_cookie_returns_401(client: AsyncClient) -> None:
-    """03 §1：空壳路由同样先拒绝未认证请求，准入判定先于能力判定。"""
+async def test_list_only_own_sessions(client: AsyncClient, world: World) -> None:
+    await login(client, "student-a@campus.test")
+    mine = await _create_session(client, world.agent_a)
+
+    await login(client, "teacher-a@campus.test")
+    await _create_session(client, world.agent_a)
+
+    await login(client, "student-a@campus.test")
+    listing = await client.get("/api/v1/sessions")
+    assert listing.status_code == 200
+    ids = [item["id"] for item in listing.json()["data"]]
+    assert ids == [mine]
+
+
+async def test_read_replays_messages(client: AsyncClient, world: World) -> None:
+    from app.core.ids import new_ulid
+    from app.models import Message
+    from app.repositories.base import session_scope
+
+    await login(client, "student-a@campus.test")
+    session_id = await _create_session(client, world.agent_a)
+    async with session_scope() as session:
+        session.add(Message(id=new_ulid(), session_id=session_id, role="user", content="第一问"))
+        session.add(
+            Message(
+                id=new_ulid(),
+                session_id=session_id,
+                role="assistant",
+                content="第一答",
+                citations_json='[{"n":1}]',
+                skill_name="数学解题引导",
+                prompt_version=1,
+            )
+        )
+        await session.commit()
+
+    response = await client.get(f"/api/v1/sessions/{session_id}")
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["id"] == session_id
+    messages = data["messages"]
+    assert [m["role"] for m in messages] == ["user", "assistant"]
+    assert messages[1]["citations"] == [{"n": 1}]
+    assert messages[1]["skill_name"] == "数学解题引导"
+    assert messages[0]["citations"] == []
+
+
+async def test_unauthenticated_returns_401(client: AsyncClient) -> None:
     response = await client.get("/api/v1/sessions")
-
     assert response.status_code == 401
-    body = response.json()
-    assert body["code"] == 1101
-    assert body["data"] is None
+    assert response.json()["code"] == 1101

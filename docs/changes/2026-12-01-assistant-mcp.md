@@ -114,3 +114,44 @@
   绑定检索/ask_logs 5 条，共 30 条；LLM 全用替身，不打外网）。
 - `ruff check app tests` / `ruff format --check` / `mypy app`（70 files）/
   `scripts/layout-check.sh` / `scripts/docs-lint.sh` 全过。
+
+## 第 4 组：流式会话 API 与前端（tasks 4.1–4.5）
+
+### 改了什么
+
+- 会话 API `api/v1/sessions.py` 替换 501 占位：POST 新建（指定智能体须本班已启用，
+  否则 404 1301；缺省取本班第一个启用智能体，无则 400）、GET 列表（updated_at 倒序）、
+  GET 详情含消息回放。读取双重过滤 `user_id + class_id` 写进查询；他人会话 1201 与
+  不存在 1301 响应体除 code/request_id 外逐字节一致（`exists_by_id` 只返回布尔，不回行）。
+- SSE `POST /{id}/messages`（`services/assistant/pipeline.py`）：流前可判定失败走真状态码
+  （404/409 1401/400 1001/503），流开始后 meta → delta → done/error；等待期每 15s ping、
+  首 delta 30s 超时 error 收尾（生产者任务 + 队列，ping 不取消 LLM 流）。中途失败保留片段、
+  助手消息 `truncated=true` 落库；落空仍作答（裁决 #1），ask_logs 记 ok/no_hit/failed。
+  `CitationFilter` 增量剥编号：跨 delta 扣住残缺 `[数字` 尾巴，保证 delta 拼接 == 落库正文。
+- 标题：占位「新会话」在首问时改写为提问前 24 字，仅一次；停用智能体不影响已有会话
+  （prepare 取智能体不带 enabled 过滤，新建会话才要求启用）。
+- **真实缺陷修复**：`core/ids.py` ULID 同毫秒内随机熵导致消息回放乱序（按 id 升序）。
+  改为同毫秒熵值 +1 单调递增，`tests/unit/test_ids.py` 断言 2000 个连续 ULID 严格递增。
+- 前端：`api/assistant.ts`（智能体/技能/会话）、`api/sse.ts`（fetch POST 读流 + 跨分片解帧）、
+  `/ask` 会话侧栏 + 逐段渲染 + 引用折叠 + 技能标签 + 截断提示；教师页 `/agents`
+  （绑定技能/材料多选）、`/skills`（source 整份编辑、预置标签、删除确认）；
+  学生只见提示不见表单。文案全部进 `constants/copy.ts`；导航教师项 v-if 隐藏
+  （仅入口展示，授权仍在服务端）。nginx 补 `proxy_cache off`（与 buffering off 配套）。
+- Swagger：新增接口全部带 summary、响应模型与 400/401/404/409/503 错误说明。
+
+### 依据哪条规约
+
+- `openspec/.../specs/assistant-stream/spec.md` CV-01 … CV-17
+- `docs/specs/06-AI应用规范.md` §5 超时降级、§6 不编造；`docs/specs/01-产品设计规范.md` 页面清单
+- AGENTS.md §1.1 跨班 404、§1.2 班级只取自会话
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests` → **107 passed**（新增 sessions 三文件 19 条：CV-01…CV-15/17 与注入
+  数据化用例；CV-13 把 ping/超时配置调小实测 ping 帧与 error 收尾；CV-17 替身抛 DBAPIError
+  → 503 1503；ULID 单调 2 条）。测试直写库后必须显式 commit（session_scope 不自动提交）。
+- `ruff check` / `ruff format --check`（116 files）/ `mypy app`（74 files）全过。
+- 前端 `npm run lint` / `typecheck`（vue-tsc）/ `test`（vitest **12 passed**，新增
+  sse.spec.ts 8 条：跨分片、多帧、半帧缓冲、坏帧跳过、逐字符等价）/ `format:check` 全过。
+- `scripts/layout-check.sh` / `docs-lint.sh` / `secret-scan.sh` 全过。
+- 浏览器实测（dev server + 容器链路）留待第 7 组容器验收一并执行。
