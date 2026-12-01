@@ -197,3 +197,44 @@
   `layout-check.sh` / `docs-lint.sh` / `secret-scan.sh` 全过。
 - compose YAML 解析校验通过（mcp-demo 无 ports 映射、令牌插值、健康检查齐）；
   `docker compose config` 需本机 `.env`，容器起栈验收留待第 7 组。
+## 第 6 组：工具调用循环与审计（tasks 6.1–6.5）
+
+### 改了什么
+
+- `services/assistant/tools.py`：调用循环落地。候选集=命中技能声明 ∩ 已连接服务器 ∩
+  最近发现清单（最小权限）；提问时预检——服务器已删除→「被拒」不落记录（无处归属，
+  MC-15），未连接/清单外→「被拒」落记录（MC-06），拒绝说明也进数据位回传模型不静默丢。
+  循环内模型提议（函数名=完整引用 `工具名@服务器名`）→宿主按 inputSchema 校验必填/类型/
+  未定义参数→执行前再判连接与候选集（TOCTOU）。两道闸门 `MCP_MAX_ROUNDS=3` /
+  `MCP_MAX_CALLS=6` 超限优雅降级：停止调用、用已有信息流式作答，不报错（MC-12）。
+- 结果检查 `check_result`：命中指令式句式（忽略上述/ignore previous/你现在是/泄露 等）
+  **整条丢弃**换固定说明，不是删句（MC-13）；其余截断 `MCP_RESULT_MAX_CHARS=800`。
+  失败结果同样回传模型。工具返回只进最终流式轮的用户消息数据位，永不进系统消息。
+- `pipeline.py`：工具轮以 asyncio.Task 跑，等待期间照发 ping；`meta.tool_calls`
+  （ref/status/text 节选）先于第一个正文分片（MC-11）；工具轮抛 ApiError 走 error 事件
+  并记 failed 日志；首片超时时钟在工具轮结束后重置，总耗时仍从提问起算。
+- 审计 `repositories/tool_calls.py` + `McpToolCall` 落库：记录五问（tool@server /
+  成败原因 / 用户 / 会话+轮次 / 时间），仓储只有 add 与 list_recent，**无修改/删除函数**；
+  `GET /api/v1/mcp/tool-calls`（教师）本班最近 50 条倒序，快照列使记录在服务器删除后
+  仍可读（MC-14）。
+- 前端：`api/mcp.ts` + `McpView.vue`（教师登记/编辑/删除/连接/断开、工具清单含
+  inputSchema、最近调用记录表；令牌 password 输入只进不出）；`AskView.vue` 解析
+  `meta.tool_calls`，流式与完成态气泡展示状态标签（已执行/被拒/出错），悬浮看节选；
+  路由 `/mcp` + 教师导航；文案统一进 `copy.ts`。
+
+### 依据哪条规约
+
+- `openspec/.../specs/mcp-tools/spec.md` MC-11 … MC-15
+- `docs/specs/06-AI应用规范.md` §2（外部内容进数据位）、课件第 6 课 loop / security 页
+- AGENTS.md §1.1（跨班 1301）、§1.3（令牌不回传）；08 规范 DoD
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests` → **140 passed**（新增 8 条 `tests/api/mcp/test_tool_loop.py`：
+  MC-11 端到端事件序与数据位、MC-12 轮次/累计双闸门、MC-13 毒化整条丢弃、参数非法被拒、
+  MC-15 删除后无记录、MC-06 断开留拒绝记录、MC-14 50 条上限/倒序/无修改删除接口/
+  删除服务器后记录保留）。宿主流量直连进程内 mcp-server，LLM 以脚本化提议打桩。
+- `ruff check` / `ruff format --check`（125 files）/ `mypy app`（80 files）全过。
+- 前端 `npm run lint` / `typecheck`（vue-tsc）/ `test`（12 passed）/ `format:check` 全过；
+  `layout-check.sh` / `secret-scan.sh` / `spec-lint.sh --strict` / `docs-lint.sh` /
+  `gate-tamper` 全过。浏览器实测与容器端到端留待第 7 组。

@@ -70,6 +70,13 @@ async def tool_in_catalog(session: AsyncSession, server_id: str, tool_name: str)
     return result.first() is not None
 
 
+async def get_tool(session: AsyncSession, server_id: str, tool_name: str) -> McpTool | None:
+    result = await session.execute(
+        select(McpTool).where(McpTool.server_id == server_id, McpTool.name == tool_name)
+    )
+    return result.scalar_one_or_none()
+
+
 async def replace_tools(session: AsyncSession, server_id: str, tools: list[McpTool]) -> None:
     """连接成功＝整体替换：先清后写，连续连接两次清单不翻倍。"""
     await session.execute(delete(McpTool).where(McpTool.server_id == server_id))

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 from app.core.deps import DbSession, TeacherOnly
 from app.core.errors import success
 from app.models import McpServer, McpTool
-from app.schemas.mcp import McpServerIn, McpServerOut, McpToolOut
+from app.schemas.mcp import McpServerIn, McpServerOut, McpToolCallOut, McpToolOut
 from app.services import mcp as mcp_service
 
 router = APIRouter(prefix="/mcp", tags=["mcp"])
@@ -112,3 +112,28 @@ async def list_tools(
 ) -> dict[str, Any]:
     tools = await mcp_service.list_tools(session, principal, server_id)
     return success(request, [_tool_out(tool) for tool in tools])
+
+
+@router.get("/tool-calls", summary="本班最近调用记录（教师；只增不改，无修改/删除接口）")
+async def list_tool_calls(
+    request: Request, session: DbSession, principal: TeacherOnly
+) -> dict[str, Any]:
+    rows = await mcp_service.list_tool_calls(session, principal)
+    return success(
+        request,
+        [
+            McpToolCallOut(
+                id=row.id,
+                tool_ref=row.tool_ref,
+                server_name=row.server_name,
+                tool_name=row.tool_name,
+                status=row.status,
+                detail=row.detail,
+                user_id=row.user_id,
+                session_id=row.session_id,
+                round=row.round,
+                created_at=row.created_at,
+            )
+            for row in rows
+        ],
+    )

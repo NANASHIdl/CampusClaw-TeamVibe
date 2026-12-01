@@ -13,6 +13,7 @@ import logging
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +27,7 @@ from app.repositories import ask_logs
 from app.repositories import messages as messages_repo
 from app.repositories import sessions as sessions_repo
 from app.services import sessions as sessions_service
+from app.services.assistant import tools
 from app.services.assistant.assembly import (
     ANSWER_PROMPT,
     CitationFilter,
@@ -53,6 +55,7 @@ class PreparedAsk:
     assistant_message_id: str
     prompt_version: int
     question_len: int
+    question: str
 
 
 async def prepare(
@@ -97,35 +100,88 @@ async def prepare(
         assistant_message_id=new_ulid(),
         prompt_version=answer.version,
         question_len=len(question),
+        question=question,
     )
 
 
 async def stream_answer(
     session: AsyncSession, principal: Principal, prepared: PreparedAsk
 ) -> AsyncIterator[SseEvent]:
-    """第 8–11 步：meta 先到，delta 增量，ping 保活，done/error 收尾。"""
+    """第 8–11 步：meta 先到，delta 增量，ping 保活，done/error 收尾。
+
+    命中技能声明了外部工具时先走工具轮（模型提议、宿主执行），meta.tool_calls
+    先于第一个正文分片；超限优雅降级——撤掉工具声明用已有信息流式作答。
+    """
     settings = get_settings()
-    started = time.monotonic()
+    total_started = time.monotonic()
     citations = [item.citation() for item in prepared.evidence]
-    yield (
-        "meta",
-        {
-            "status": "ok",
-            "message_id": prepared.assistant_message_id,
-            "prompt_version": prepared.prompt_version,
-            "skill": {"name": prepared.skill.name} if prepared.skill else None,
-            "citations": citations,
-        },
+
+    candidates, outcomes, tool_results = await tools.prepare_tools(
+        session, principal, prepared.chat, prepared.skill
     )
+    if candidates:
+        loop_task = asyncio.create_task(
+            tools.run_loop(
+                session,
+                principal,
+                prepared.chat,
+                prepared.messages,
+                candidates,
+                prepared.prompt_version,
+            )
+        )
+        while not loop_task.done():
+            done, _ = await asyncio.wait(
+                {loop_task}, timeout=float(settings.ASSISTANT_PING_SECONDS)
+            )
+            if not done:
+                yield "ping", {}
+        try:
+            loop_outcomes, loop_results = loop_task.result()
+        except ApiError as exc:
+            await ask_logs.record(
+                session,
+                class_id=prepared.chat.class_id,
+                user_id=principal.user_id,
+                session_id=prepared.chat.id,
+                outcome="failed",
+                hits=len(citations),
+                question_len=prepared.question_len,
+                latency_ms=int((time.monotonic() - total_started) * 1000),
+                prompt_version=prepared.prompt_version,
+            )
+            await session.commit()
+            yield "error", {"code": int(exc.code), "message": exc.message}
+            return
+        outcomes.extend(loop_outcomes)
+        tool_results.extend(loop_results)
+
+    messages: list[dict[str, Any]] = list(prepared.messages)
+    if tool_results:
+        # 工具返回进用户消息数据位，永不进系统消息（06 §2、课件 security 页）
+        messages[-1] = {
+            "role": "user",
+            "content": build_user_message(prepared.question, prepared.evidence, tool_results),
+        }
+
+    started = time.monotonic()
+    meta: dict[str, object] = {
+        "status": "ok",
+        "message_id": prepared.assistant_message_id,
+        "prompt_version": prepared.prompt_version,
+        "skill": {"name": prepared.skill.name} if prepared.skill else None,
+        "citations": citations,
+    }
+    if outcomes:
+        meta["tool_calls"] = [item.event() for item in outcomes]
+    yield "meta", meta
 
     filtr = CitationFilter({item.n for item in prepared.evidence})
     queue: asyncio.Queue[tuple[str, object]] = asyncio.Queue()
 
     async def produce() -> None:
         try:
-            async for text in llm.stream_chat(
-                prepared.messages, prompt_version=prepared.prompt_version
-            ):
+            async for text in llm.stream_chat(messages, prompt_version=prepared.prompt_version):
                 queue.put_nowait(("delta", text))
             queue.put_nowait(("end", None))
         except asyncio.CancelledError:
@@ -175,7 +231,7 @@ async def stream_answer(
         await task
     final_text += filtr.flush()
 
-    latency_ms = int((time.monotonic() - started) * 1000)
+    latency_ms = int((time.monotonic() - total_started) * 1000)
     skill_name = prepared.skill.name if prepared.skill else None
     if failure is None:
         messages_repo.add(

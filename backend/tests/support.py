@@ -264,6 +264,38 @@ def stub_stream(
 TEST_MCP_TOKEN = "test-mcp-token-not-a-real-secret"
 
 
+def stub_chat(
+    rounds: list[list[tuple[str, str]]],
+    captured: list[object] | None = None,
+) -> object:
+    """非流式替身：第 N 轮按脚本返回提议 (工具引用, 参数 JSON)；空列表=不再提议。
+
+    脚本用尽后重复最后一轮（用于「每轮都提议」的上限用例）。
+    """
+    from app.integrations.llm import ChatReply, ToolCall
+
+    state = {"index": 0}
+
+    async def fake(
+        messages: object, *, tools: object = None, prompt_version: int | None = None
+    ) -> ChatReply:
+        if captured is not None:
+            captured.append(
+                {"messages": messages, "tools": tools, "prompt_version": prompt_version}
+            )
+        proposals = rounds[min(state["index"], len(rounds) - 1)]
+        state["index"] += 1
+        return ChatReply(
+            content="",
+            tool_calls=[
+                ToolCall(id=f"call-{state['index']}-{i}", name=name, arguments=arguments)
+                for i, (name, arguments) in enumerate(proposals)
+            ],
+        )
+
+    return fake
+
+
 def load_mcp_app() -> object:
     """进程内加载仓库根 mcp-server/server.py 的 FastAPI 应用（不打真实端口）。"""
     import importlib.util

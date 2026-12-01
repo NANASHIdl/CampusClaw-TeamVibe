@@ -69,3 +69,18 @@ class McpToolOut(BaseModel):
     name: str
     description: str
     input_schema: dict[str, Any]
+
+
+class McpToolCallOut(BaseModel):
+    """调用记录五问：调了什么/成了没有为什么/谁/哪次会话第几轮/什么时候。"""
+
+    id: str
+    tool_ref: str
+    server_name: str
+    tool_name: str
+    status: str
+    detail: str
+    user_id: str
+    session_id: str
+    round: int
+    created_at: datetime
