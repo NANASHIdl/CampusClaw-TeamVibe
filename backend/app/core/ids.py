@@ -18,12 +18,24 @@ _ALPHABET_SET = frozenset(_ALPHABET)
 _ULID_LENGTH = 26
 _TIME_MASK = (1 << 48) - 1
 
+_last_ms = -1
+_last_random = 0
+
 
 def new_ulid() -> str:
-    """生成一个新的 26 位大写 ULID。"""
+    """生成一个新的 26 位大写 ULID。
+
+    同一毫秒内单调递增（ULID 规范的 monotonic entropy）：消息回放按 id 排序，
+    同毫秒随机熵会让先写的行排到后面，故同毫秒沿用上次熵值 +1。
+    """
+    global _last_ms, _last_random
     timestamp = int(time.time() * 1000) & _TIME_MASK
-    randomness = int.from_bytes(os.urandom(10), "big")
-    value = (timestamp << 80) | randomness
+    if timestamp == _last_ms:
+        _last_random += 1
+    else:
+        _last_ms = timestamp
+        _last_random = int.from_bytes(os.urandom(10), "big")
+    value = (timestamp << 80) | _last_random
 
     chars: list[str] = []
     for _ in range(_ULID_LENGTH):

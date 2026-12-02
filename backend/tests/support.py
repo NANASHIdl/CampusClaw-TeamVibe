@@ -5,6 +5,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 
 from app.core.ids import new_ulid
@@ -219,3 +222,42 @@ async def login(client: object, email: str, *, bearer: bool = False) -> dict[str
 def strip_request_id(body: dict[str, object]) -> dict[str, object]:
     """逐字节一致性比较用：request_id 每次请求必然不同。"""
     return {k: v for k, v in body.items() if k != "request_id"}
+
+
+def parse_sse(text: str) -> list[tuple[str, dict[str, object]]]:
+    """把 SSE 响应体解成 (event, data) 序列。"""
+    events: list[tuple[str, dict[str, object]]] = []
+    for block in text.split("\n\n"):
+        if not block.strip():
+            continue
+        name = ""
+        data: dict[str, object] = {}
+        for line in block.splitlines():
+            if line.startswith("event: "):
+                name = line[len("event: ") :]
+            elif line.startswith("data: "):
+                data = json.loads(line[len("data: ") :])
+        events.append((name, data))
+    return events
+
+
+def stub_stream(
+    chunks: list[str],
+    captured: list[object] | None = None,
+    fail_after: int | None = None,
+    delay: float = 0.0,
+) -> object:
+    """确定性流式替身：记录入参、按脚本产出增量，可在第 N 片后抛 1501。"""
+    from app.core.errors import ApiError, ErrorCode
+
+    async def fake(messages: object, *, prompt_version: int | None = None) -> AsyncIterator[str]:
+        if captured is not None:
+            captured.append({"messages": messages, "prompt_version": prompt_version})
+        if delay:
+            await asyncio.sleep(delay)
+        for index, chunk in enumerate(chunks):
+            yield chunk
+            if fail_after is not None and index == fail_after:
+                raise ApiError(ErrorCode.LLM_UNREACHABLE)
+
+    return fake
