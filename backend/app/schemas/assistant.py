@@ -75,3 +75,43 @@ class SkillOut(BaseModel):
 
 class SkillDeleteOut(BaseModel):
     id: str
+
+
+class SessionIn(BaseModel):
+    agent_id: str | None = None
+
+
+class SessionOut(BaseModel):
+    id: str
+    agent_id: str
+    title: str
+    created_at: datetime
+    updated_at: datetime
+    closed_at: datetime | None
+
+
+class MessageOut(BaseModel):
+    id: str
+    role: str
+    content: str
+    citations: list[dict[str, object]]
+    skill_name: str | None
+    prompt_version: int | None
+    truncated: bool
+    created_at: datetime
+
+
+class SessionDetailOut(SessionOut):
+    messages: list[MessageOut]
+
+
+class AskIn(BaseModel):
+    content: str
+
+    @field_validator("content")
+    @classmethod
+    def _content(cls, value: str) -> str:
+        compact = "".join(value.split())
+        if not 2 <= len(compact) <= 500:
+            raise ApiError(ErrorCode.INVALID_PARAM, "提问长度须为 2–500 字")
+        return value.strip()

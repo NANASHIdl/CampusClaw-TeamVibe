@@ -2,7 +2,18 @@
 
 from __future__ import annotations
 
-from app.schemas.assistant import AgentIn, AgentOut, SkillDeleteOut, SkillIn, SkillOut
+from app.schemas.assistant import (
+    AgentIn,
+    AgentOut,
+    AskIn,
+    MessageOut,
+    SessionDetailOut,
+    SessionIn,
+    SessionOut,
+    SkillDeleteOut,
+    SkillIn,
+    SkillOut,
+)
 from app.schemas.classroom import (
     ClassCreateIn,
     ClassJoinIn,
@@ -23,6 +34,7 @@ from app.schemas.search import SearchHit, SearchOut
 __all__ = [
     "AgentIn",
     "AgentOut",
+    "AskIn",
     "ChunkOut",
     "ClassBrief",
     "ClassCreateIn",
@@ -37,8 +49,12 @@ __all__ = [
     "MeOut",
     "MemberListOut",
     "MemberOut",
+    "MessageOut",
     "SearchHit",
     "SearchOut",
+    "SessionDetailOut",
+    "SessionIn",
+    "SessionOut",
     "SkillDeleteOut",
     "SkillIn",
     "SkillOut",
