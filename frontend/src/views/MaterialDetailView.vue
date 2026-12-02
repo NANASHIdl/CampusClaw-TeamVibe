@@ -16,6 +16,7 @@ import { copy } from '@/constants/copy'
 import { formatDateTime } from '@/utils/datetime'
 
 import MaterialQuiz from './MaterialQuiz.vue'
+import MaterialChunks from './MaterialChunks.vue'
 
 type ViewState = 'loading' | 'ready' | 'error'
 
@@ -122,21 +123,12 @@ onMounted(load)
       <template v-if="searchable">
         <MaterialQuiz :key="detail.id" :material-id="detail.id" />
         <h2 class="cc-section__title">{{ copy.materials.detailChunks }}</h2>
-        <ol class="cc-chunks">
-          <li v-for="chunk in detail.chunks" :key="chunk.chunk_index" class="cc-chunk">
-            <div class="cc-chunk__head">
-              <span class="cc-chunk__index">#{{ chunk.chunk_index }}</span>
-              <span class="cc-hint">
-                {{
-                  copy.materials.chunkRange
-                    .replace('{start}', String(chunk.char_start))
-                    .replace('{end}', String(chunk.char_end))
-                }}
-              </span>
-            </div>
-            <p class="cc-chunk__body">{{ chunk.content }}</p>
-          </li>
-        </ol>
+        <MaterialChunks
+          :key="detail.id"
+          :material-id="detail.id"
+          :chunk-count="detail.chunk_count"
+          :initial-chunks="detail.chunks"
+        />
       </template>
     </template>
   </main>

@@ -311,6 +311,11 @@ export const copy = {
     schemaLabel: '参数结构',
   },
 
+  chunkPages: {
+    label: '资料切片分页',
+    empty: '本页暂无切片，请选择其他页或稍后重试。',
+  },
+
   quiz: {
     title: '讲义自测',
     configure: '每种题型可选 0–4 道。提交后可查看参考答案和出处。',
