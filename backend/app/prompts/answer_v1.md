@@ -1,6 +1,7 @@
 version: 1
 updated: 2026-12-01
 eval: docs/eval/2026-12-01-answer-v1.md
+pass: 20/20
 owner: team-vibe
 
 ## system
