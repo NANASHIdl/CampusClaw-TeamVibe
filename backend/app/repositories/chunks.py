@@ -30,11 +30,11 @@ def add_all(session: AsyncSession, rows: Sequence[Chunk]) -> None:
 
 
 async def list_by_material(
-    session: AsyncSession, material_id: str, *, offset: int, limit: int
+    session: AsyncSession, material_id: str, class_id: str, *, offset: int, limit: int
 ) -> list[Chunk]:
     result = await session.execute(
         select(Chunk)
-        .where(Chunk.material_id == material_id)
+        .where(Chunk.material_id == material_id, Chunk.class_id == class_id)
         .order_by(Chunk.chunk_index.asc())
         .offset(offset)
         .limit(limit)
