@@ -8,20 +8,29 @@ SSE：prepare() 的失败走真状态码（404/409/400/503）；第一个事件�
 
 from __future__ import annotations
 
+import json
+import logging
+from collections.abc import AsyncIterator
+from contextlib import aclosing
 from typing import Any
 
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 
 from app.core.deps import CurrentUser, DbSession
 from app.core.errors import success
 from app.models import Message, Session
 from app.schemas.assistant import (
+    AskIn,
     MessageOut,
     SessionDetailOut,
     SessionIn,
     SessionOut,
 )
 from app.services import sessions as sessions_service
+from app.services.assistant import pipeline
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/sessions", tags=["assistant"])
 
@@ -68,3 +77,42 @@ async def read_session(
         **_session_out(row).model_dump(), messages=[_message_out(m) for m in messages]
     )
     return success(request, detail)
+
+
+@router.post(
+    "/{session_id}/messages",
+    summary="提问（SSE：meta → delta×n → done，等待期 ping，失败 error）",
+    responses={
+        404: {"description": "会话不存在 / 他人 / 跨班（1301）"},
+        409: {"description": "会话已关闭（1401）"},
+        400: {"description": "提问长度须为 2–500 字（1001）"},
+        503: {"description": "流开始前依赖不可达（1501/1503）"},
+    },
+)
+async def create_message(
+    session_id: str,
+    request: Request,
+    session: DbSession,
+    principal: CurrentUser,
+    data: AskIn,
+) -> StreamingResponse:
+    prepared = await pipeline.prepare(session, principal, session_id, data.content)
+
+    async def frames() -> AsyncIterator[str]:
+        try:
+            async with aclosing(pipeline.stream_answer(session, principal, prepared)) as events:
+                async for name, payload in events:
+                    yield f"event: {name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+        except Exception:
+            logger.exception("sse_failed")
+            yield ('event: error\ndata: {"code":1503,"message":"服务暂时不可用，请稍后再试"}\n\n')
+
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
