@@ -91,3 +91,27 @@ def strip_citation_marks(text: str, allowed: set[int]) -> str:
     return _CITATION_MARK.sub(
         lambda matched: matched.group(0) if int(matched.group(1)) in allowed else "", text
     )
+
+
+class CitationFilter:
+    """增量剥编号：跨 delta 的半个 `[12` 先扣住，凑齐再判。
+
+    保证各 delta 拼接 == 落库正文（CV-08），同时非法编号不出现在任何一帧（CV-09）。
+    """
+
+    def __init__(self, allowed: set[int]) -> None:
+        self._allowed = allowed
+        self._pending = ""
+
+    def feed(self, text: str) -> str:
+        self._pending += text
+        index = self._pending.rfind("[")
+        if index != -1 and re.fullmatch(r"\[\d*", self._pending[index:]):
+            safe, self._pending = self._pending[:index], self._pending[index:]
+        else:
+            safe, self._pending = self._pending, ""
+        return strip_citation_marks(safe, self._allowed)
+
+    def flush(self) -> str:
+        tail, self._pending = self._pending, ""
+        return strip_citation_marks(tail, self._allowed)
