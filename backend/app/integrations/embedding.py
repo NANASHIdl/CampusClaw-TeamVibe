@@ -84,7 +84,7 @@ async def _http_embed(texts: list[str]) -> list[list[float]]:
         headers["Authorization"] = f"Bearer {settings.EMBEDDING_API_KEY}"
 
     vectors: list[list[float]] = []
-    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT_SECONDS) as client:
+    async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT_SECONDS, trust_env=False) as client:
         for start in range(0, len(texts), EMBED_BATCH_SIZE):
             batch = texts[start : start + EMBED_BATCH_SIZE]
             try:
