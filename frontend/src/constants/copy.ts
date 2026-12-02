@@ -313,6 +313,9 @@ export const copy = {
 
   quiz: {
     title: '讲义自测',
+    progress: '已完成 {answered} / {total} 题。',
+    remaining: '还有 {count} 题未作答。',
+    readyToSubmit: '全部作答完成，可以提交。',
     configure: '每种题型可选 0–4 道。提交后可查看参考答案和出处。',
     kinds: { choice: '单选题', blank: '填空题', short: '简答题' },
     generate: '生成自测',
