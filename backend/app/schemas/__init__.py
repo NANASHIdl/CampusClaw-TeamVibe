@@ -29,7 +29,7 @@ from app.schemas.material import (
     MaterialOut,
     MaterialPageOut,
 )
-from app.schemas.mcp import McpServerIn, McpServerOut, McpToolOut
+from app.schemas.mcp import McpServerIn, McpServerOut, McpToolCallOut, McpToolOut
 from app.schemas.search import SearchHit, SearchOut
 
 __all__ = [
@@ -49,6 +49,7 @@ __all__ = [
     "MaterialPageOut",
     "McpServerIn",
     "McpServerOut",
+    "McpToolCallOut",
     "McpToolOut",
     "MeOut",
     "MemberListOut",

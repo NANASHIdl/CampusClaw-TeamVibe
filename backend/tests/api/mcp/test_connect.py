@@ -171,3 +171,17 @@ async def test_update_endpoint_resets_connection(
     data = changed.json()["data"]
     assert data["connected"] is False
     assert data["tool_count"] == 0
+
+
+async def test_delete_keeps_audit_trail_placeholder(
+    client: AsyncClient, world: World, wired_mcp: None
+) -> None:
+    """删除后详情/工具按不存在处理；调用记录保留由第 6 组审计用例覆盖。"""
+    await login(client, "teacher-a@campus.test")
+    server_id = await _register(client)
+    await client.post(f"/api/v1/mcp/servers/{server_id}/connect")
+    response = await client.delete(f"/api/v1/mcp/servers/{server_id}")
+    assert response.status_code == 200
+    assert response.json()["data"] == {"id": server_id}
+    assert (await client.get(f"/api/v1/mcp/servers/{server_id}")).status_code == 404
+    assert (await client.get(f"/api/v1/mcp/servers/{server_id}/tools")).status_code == 404
