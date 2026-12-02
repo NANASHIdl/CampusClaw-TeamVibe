@@ -7,7 +7,7 @@
  */
 
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
@@ -16,6 +16,7 @@ import { copy } from '@/constants/copy'
 import { formatDateTime } from '@/utils/datetime'
 
 import MaterialQuiz from './MaterialQuiz.vue'
+import MaterialChunks from './MaterialChunks.vue'
 
 type ViewState = 'loading' | 'ready' | 'error'
 
@@ -26,6 +27,7 @@ const state = ref<ViewState>('loading')
 const detail = ref<MaterialDetail | null>(null)
 const errorMessage = ref('')
 const downloading = ref(false)
+let loadRequest = 0
 
 const materialId = computed(() => String(route.params.id ?? ''))
 const searchable = computed(() => detail.value?.status === 'ready')
@@ -37,12 +39,17 @@ function formatSize(bytes: number): string {
 }
 
 async function load(): Promise<void> {
+  const request = ++loadRequest
+  const id = materialId.value
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    detail.value = await getMaterial(materialId.value)
+    const material = await getMaterial(id)
+    if (request !== loadRequest || id !== materialId.value) return
+    detail.value = material
     state.value = 'ready'
   } catch (error) {
+    if (request !== loadRequest || id !== materialId.value) return
     errorMessage.value = (error as ApiError).message || copy.viewState.errorTitle
     state.value = 'error'
   }
@@ -67,6 +74,7 @@ async function handleDownload(): Promise<void> {
 
 watch(materialId, load)
 onMounted(load)
+onScopeDispose(() => loadRequest++)
 </script>
 
 <template>
@@ -122,21 +130,12 @@ onMounted(load)
       <template v-if="searchable">
         <MaterialQuiz :key="detail.id" :material-id="detail.id" />
         <h2 class="cc-section__title">{{ copy.materials.detailChunks }}</h2>
-        <ol class="cc-chunks">
-          <li v-for="chunk in detail.chunks" :key="chunk.chunk_index" class="cc-chunk">
-            <div class="cc-chunk__head">
-              <span class="cc-chunk__index">#{{ chunk.chunk_index }}</span>
-              <span class="cc-hint">
-                {{
-                  copy.materials.chunkRange
-                    .replace('{start}', String(chunk.char_start))
-                    .replace('{end}', String(chunk.char_end))
-                }}
-              </span>
-            </div>
-            <p class="cc-chunk__body">{{ chunk.content }}</p>
-          </li>
-        </ol>
+        <MaterialChunks
+          :key="detail.id"
+          :material-id="detail.id"
+          :chunk-count="detail.chunk_count"
+          :initial-chunks="detail.chunks"
+        />
       </template>
     </template>
   </main>
