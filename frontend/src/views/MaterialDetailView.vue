@@ -15,6 +15,8 @@ import { downloadMaterialFile, getMaterial, type MaterialDetail } from '@/api/ma
 import { copy } from '@/constants/copy'
 import { formatDateTime } from '@/utils/datetime'
 
+import MaterialQuiz from './MaterialQuiz.vue'
+
 type ViewState = 'loading' | 'ready' | 'error'
 
 const route = useRoute()
@@ -118,6 +120,7 @@ onMounted(load)
       />
 
       <template v-if="searchable">
+        <MaterialQuiz :key="detail.id" :material-id="detail.id" />
         <h2 class="cc-section__title">{{ copy.materials.detailChunks }}</h2>
         <ol class="cc-chunks">
           <li v-for="chunk in detail.chunks" :key="chunk.chunk_index" class="cc-chunk">

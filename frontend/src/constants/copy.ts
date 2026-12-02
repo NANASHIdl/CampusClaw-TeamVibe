@@ -311,6 +311,22 @@ export const copy = {
     schemaLabel: '参数结构',
   },
 
+  quiz: {
+    title: '讲义自测',
+    configure: '每种题型可选 0–4 道。提交后可查看参考答案和出处。',
+    kinds: { choice: '单选题', blank: '填空题', short: '简答题' },
+    generate: '生成自测',
+    submit: '提交自测',
+    restart: '重新选题',
+    score: '客观题得分',
+    selfCheck: '简答自评',
+    correct: '正确',
+    incorrect: '错误',
+    yours: '你的答案',
+    reference: '参考答案',
+    source: '出处 · 切片',
+  },
+
   error: {
     network: '网络不可达，请检查服务是否已启动',
     unknown: '发生未知错误，请稍后重试',
