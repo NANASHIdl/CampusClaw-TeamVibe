@@ -164,9 +164,7 @@ def upgrade() -> None:
             "status IN ('pending', 'processing', 'ready', 'failed')", name="ck_materials_status"
         ),
     )
-    op.create_index(
-        "ix_materials_class_created", "materials", ["class_id", "created_at", "id"]
-    )
+    op.create_index("ix_materials_class_created", "materials", ["class_id", "created_at", "id"])
     op.create_index("ix_materials_class_status", "materials", ["class_id", "status"])
 
     op.create_table(
