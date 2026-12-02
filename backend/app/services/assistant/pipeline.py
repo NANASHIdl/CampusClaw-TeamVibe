@@ -12,6 +12,7 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,9 +26,11 @@ from app.repositories import ask_logs
 from app.repositories import messages as messages_repo
 from app.repositories import sessions as sessions_repo
 from app.services import sessions as sessions_service
+from app.services.assistant import tools
 from app.services.assistant.assembly import (
     ANSWER_PROMPT,
     CitationFilter,
+    ToolResult,
     build_messages,
     build_system,
     build_user_message,
@@ -121,9 +124,66 @@ async def stream_answer(
     citations = [item.citation() for item in prepared.evidence]
     first_delta_timeout = ApiError(ErrorCode.LLM_UNREACHABLE, "回答未完成：等待模型响应超时")
 
+    async def run_tools() -> tuple[list[tools.CallOutcome], list[ToolResult]]:
+        candidates, outcomes, tool_results = await tools.prepare_tools(
+            session, principal, prepared.chat, prepared.skill
+        )
+        if candidates:
+            loop_outcomes, loop_results = await tools.run_loop(
+                session,
+                principal,
+                prepared.chat,
+                prepared.messages,
+                candidates,
+                prepared.prompt_version,
+            )
+            outcomes.extend(loop_outcomes)
+            tool_results.extend(loop_results)
+        return outcomes, tool_results
+
+    tool_task = asyncio.create_task(run_tools())
     producer_task: asyncio.Task[tuple[bool, ApiError | None]] | None = None
     try:
-        messages = prepared.messages
+        try:
+            while not tool_task.done():
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    tool_task.cancel()
+                    await asyncio.gather(tool_task, return_exceptions=True)
+                    raise first_delta_timeout
+                done, _ = await asyncio.wait({tool_task}, timeout=min(ping_seconds, remaining))
+                if not done and loop.time() < deadline:
+                    yield "ping", {}
+            outcomes, tool_results = tool_task.result()
+            if loop.time() >= deadline:
+                raise first_delta_timeout
+        except ApiError as exc:
+            class_id, session_id = prepared.chat.class_id, prepared.chat.id
+            if exc is first_delta_timeout:
+                await session.rollback()
+            await ask_logs.record(
+                session,
+                class_id=class_id,
+                user_id=principal.user_id,
+                session_id=session_id,
+                outcome="failed",
+                hits=len(citations),
+                question_len=prepared.question_len,
+                latency_ms=int((loop.time() - total_started) * 1000),
+                prompt_version=prepared.prompt_version,
+            )
+            await session.commit()
+            yield "error", {"code": int(exc.code), "message": exc.message}
+            return
+
+        messages: list[dict[str, Any]] = list(prepared.messages)
+        if tool_results:
+            # 工具返回进用户消息数据位，永不进系统消息（06 §2、课件 security 页）
+            messages[-1] = {
+                "role": "user",
+                "content": build_user_message(prepared.question, prepared.evidence, tool_results),
+            }
+
         meta: dict[str, object] = {
             "status": "ok",
             "message_id": prepared.assistant_message_id,
@@ -131,6 +191,8 @@ async def stream_answer(
             "skill": {"name": prepared.skill.name} if prepared.skill else None,
             "citations": citations,
         }
+        if outcomes:
+            meta["tool_calls"] = [item.event() for item in outcomes]
         yield "meta", meta
 
         filtr = CitationFilter({item.n for item in prepared.evidence})
@@ -272,7 +334,9 @@ async def stream_answer(
             message = "回答未完成，已保留已生成部分" if final_text else failure.message
             yield "error", {"code": int(failure.code), "message": message}
     finally:
-        if producer_task is not None:
-            if not producer_task.done():
-                producer_task.cancel()
-            await asyncio.gather(producer_task, return_exceptions=True)
+        for pending_task in (tool_task, producer_task):
+            if pending_task is not None and not pending_task.done():
+                pending_task.cancel()
+        for pending_task in (tool_task, producer_task):
+            if pending_task is not None:
+                await asyncio.gather(pending_task, return_exceptions=True)

@@ -18,8 +18,9 @@ from app.core.config import get_settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.ids import new_ulid
 from app.integrations import mcp as mcp_client
-from app.models import McpServer, McpTool
+from app.models import McpServer, McpTool, McpToolCall
 from app.repositories import mcp as mcp_repo
+from app.repositories import tool_calls as tool_calls_repo
 from app.schemas.mcp import McpServerIn
 from app.services.auth import Principal
 
@@ -170,3 +171,8 @@ async def list_tools(session: AsyncSession, principal: Principal, server_id: str
     class_id = _require_class(principal)
     await _get_owned(session, class_id, server_id)
     return await mcp_repo.list_tools(session, server_id)
+
+
+async def list_tool_calls(session: AsyncSession, principal: Principal) -> list[McpToolCall]:
+    class_id = _require_class(principal)
+    return await tool_calls_repo.list_recent(session, class_id, get_settings().MCP_AUDIT_LIMIT)
