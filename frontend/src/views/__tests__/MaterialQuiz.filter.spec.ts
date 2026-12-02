@@ -100,6 +100,21 @@ it('QRF-01 更换练习时恢复全部题目', async () => {
   expect(wrapper.findAll('li')).toHaveLength(3)
   wrapper.unmount()
 })
+it('QRF-02 填空只填空格时保持作答界面并隐藏结果筛选（01 §5）', async () => {
+  const { wrapper } = await setup(attempt)
+  await wrapper.get('input[type="radio"]').setValue(true)
+  const fields = wrapper.findAll('input:not([type="radio"])')
+  await fields[0].setValue('   ')
+  await fields[1].setValue('简答作答')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+
+  expect(submitQuiz).not.toHaveBeenCalled()
+  expect(wrapper.get('form').text()).toContain('第三题')
+  expect(wrapper.find('select').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('客观题得分')
+  wrapper.unmount()
+})
 it.each(['HTTP 400 参数非法', 'HTTP 401 未登录', 'HTTP 404 资源不存在', 'HTTP 503 服务不可用'])(
   'QRF-02–05 %s 不呈现筛选结果',
   async (message) => {
