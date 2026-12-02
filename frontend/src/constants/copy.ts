@@ -328,6 +328,12 @@ export const copy = {
     yours: '你的答案',
     reference: '参考答案',
     source: '出处 · 切片',
+    reviewFilter: '查看题目',
+    reviewAll: '全部题目',
+    reviewIncorrect: '客观错题',
+    reviewShort: '简答题',
+    noIncorrect: '本次没有客观错题。',
+    noShort: '本次没有简答题。',
   },
 
   error: {
