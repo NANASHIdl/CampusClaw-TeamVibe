@@ -71,10 +71,22 @@ async def get_by_ids_in_class(
 
 
 async def keyword_search(
-    session: AsyncSession, class_id: str, grams: Sequence[str], limit: int = KEYWORD_CANDIDATE_LIMIT
+    session: AsyncSession,
+    class_id: str,
+    grams: Sequence[str],
+    limit: int = KEYWORD_CANDIDATE_LIMIT,
+    material_ids: Sequence[str] | None = None,
+    *,
+    subject: str = "",
 ) -> list[tuple[Chunk, str]]:
-    """返回 (切片, 资料标题)。三重过滤：class_id、ready、未删除。"""
+    """返回 (切片, 资料标题)。三重过滤：class_id、ready、未删除。
+
+    material_ids 非 None 时再限定资料范围（助手只在智能体绑定材料内检索）；
+    空列表表示没有绑定任何材料，直接返回空，不退化为全班检索。
+    """
     if not grams:
+        return []
+    if material_ids is not None and not material_ids:
         return []
 
     phrase = " ".join(grams)
@@ -100,5 +112,9 @@ async def keyword_search(
         .order_by(Material.created_at.desc(), Chunk.chunk_index.asc())
         .limit(limit)
     )
+    if material_ids is not None:
+        statement = statement.where(Chunk.material_id.in_(list(material_ids)))
+    if subject:
+        statement = statement.where(Material.title.contains(subject, autoescape=True))
     result = await session.execute(statement)
     return [(row[0], row[1]) for row in result.all()]
