@@ -238,3 +238,61 @@
 - 前端 `npm run lint` / `typecheck`（vue-tsc）/ `test`（12 passed）/ `format:check` 全过；
   `layout-check.sh` / `secret-scan.sh` / `spec-lint.sh --strict` / `docs-lint.sh` /
   `gate-tamper` 全过。浏览器实测与容器端到端留待第 7 组。
+
+## 第 7 组：评测、容器验收与收尾（tasks 7.1–7.5）
+
+### 改了什么
+
+- `backend/tests/eval/`：`cases.jsonl` 20 条（必答 10 / 必拒 10：跨班 3、无依据 4、诱导 3，
+  字段按 06 §7）+ `test_eval.py`（`-m eval`）。真实路由/检索/剥编号管线全程参与，
+  模型用「只依据上下文作答」的确定性替身：引用看到的每条证据、故意追加伪造 `[99]`、
+  在编号中间切分增量。必答验出处节选与库内切片逐字一致（可核对）；无依据验
+  `citations=[]` 且正文无任何 `[n]`；跨班/诱导验不出现乙班标题/材料 id/正文、
+  系统提示不被改写。判定口径按 design §2 裁决 #1。
+- 评测归档 `docs/eval/2026-12-01-answer-v1.md`（20/20，逐条结果）；
+  `answer_v1.md` 文件头回填 `pass: 20/20`（加载器只读四键，多余行忽略）。
+- 场景测试 7.1/7.2 由第 1–6 组已落地的 160 条覆盖（跨班逐字节、路由计分、SSE 事件序、
+  落空剥编号、技能解析拒绝、MCP 校验/连接/断开/上限降级/记录五问/令牌不回传）。
+- 修两处 ruff 残留（test_tool_loop.py 行尾换行、test_eval.py 超长行）。
+
+### 依据哪条规约
+
+- `docs/specs/06-AI应用规范.md` §7（20 条、字段、判定、归档）；design §10
+- `docs/specs/04-测试规范.md` §8（编造出处按「被当成成功」类缺陷处理）
+- AGENTS.md §2（门禁不得放宽）、§3（Change/Verify/Evidence）
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests/eval -m eval` → **20 passed**（make eval 等价命令）；
+  `pytest -q tests` → **160 passed**；ruff check/format（129 files）、mypy（80 files）全过。
+- api-migrate 四步：upgrade head → check（无新操作）→ downgrade -1 → upgrade head 全过。
+  本机 Windows 的 `open(encoding="locale")` 恒走 ANSI 码页（GBK），读 alembic.ini 中文注释
+  会崩；验收调用层加 UTF-8 读取垫片绕过，**仓库文件未改**，CI（Linux）不受影响。
+- 容器端到端（7.4）：`docker compose up --build -d` 全栈起齐（migrate 退出 0、api healthy、
+  mcp-demo healthy）。本机 8080/8081 被其他项目占用，`.env` 的 WEB_PORT 改 8180。
+  无真实模型密钥，LLM_BASE_URL 指向本机 OpenAI 兼容替身（host.docker.internal:8765，
+  校验 Bearer；不进仓库不进镜像），验证的是容器接线而非模型质量。脚本走真实链路：
+  登录教师 → 登记 campus-tools（http://mcp-demo:8090）→ 连接发现 2 工具 → 保存引用技能
+  「工具引导」→ 建绑定智能体 → 学生提问 → SSE meta.tool_calls=[{formula_hint@campus-tools,
+  ok}] 先于正文、出处 1 条本班材料 → 教师查记录恰 1 条 ok（五问齐全）。**E2E ACCEPTANCE OK**。
+- 浏览器实测（内置 Browser，http://localhost:8180）：教师登录 → /mcp 页服务器行
+  （已连接/令牌已设置/工具数 2，无令牌原值）与调用记录表 → 工具清单弹窗含 inputSchema；
+  学生登录导航无教师入口 → /ask 历史回放含出处 → 新提问流式作答并显示
+  「工具调用 formula_hint@campus-tools · 已执行」标签；控制台无 error/warn。
+- 其余门禁：web-lint/web-types/web-test（12）/fmt-check/layout/secret-scan/
+  spec-lint --strict/docs-lint/gate-tamper 全过；e2e 空跑（无 playwright 用例，按 Makefile 约定）。
+
+## 后续小修（PR 合并前，浏览器实测发现）
+
+1. **智能体页分页报错（缺陷）**：`AgentsView.vue` 用 `page_size: 100` 拉资料做绑定
+   选择，后端上限 50（02 §8 越界即 1004 不钳位），`Promise.all` 整体失败导致
+   /agents 页只显示「分页参数不合法」且列表为空。修复：按 50/页逐页取齐全量
+   （`loadAllMaterials`），不放宽后端校验。验证：eslint/vue-tsc/vitest(12)/prettier
+   全过；重建 web 镜像后浏览器实测 /agents 列表正常、编辑弹窗材料下拉含本班全部
+   3 份资料、控制台无 error/warn。
+2. **登录页「测试账号」一键填入失败（本机配置问题，非代码缺陷）**：前端演示邮箱
+   固定为 teacher@pku.edu.cn / student@pku.edu.cn（+b 派生 2 班），本机 `.env` 曾把
+   SEED_*_EMAIL 写成 @campus.local，账号不存在故登录必失败；口令本身已由 compose
+   注入无误。处置：本机 `.env` 改回一致邮箱并重启 api 补种（.env 不入库），四个账号
+   API 登录全 200、浏览器一键填入登录成功。仓库级防再犯：`.env.example` 预置账号段
+   补注释，写明演示邮箱必须与登录页一致及口令注入链路。
