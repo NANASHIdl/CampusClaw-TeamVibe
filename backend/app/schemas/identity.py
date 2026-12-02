@@ -26,7 +26,11 @@ class ClassBrief(BaseModel):
 
 
 class LoginOut(BaseModel):
-    """ID-02：data 含 id / display_name / role / classes，不含任何令牌与口令哈希。"""
+    """ID-02 / ID-20：data 含 id / display_name / role / classes 与 Bearer 令牌。
+
+    Cookie 令牌原值仍不进响应体；`access_token` 是 Bearer 协议的必然下发项，
+    口令哈希与 Cookie 令牌永不出现。
+    """
 
     id: str
     display_name: str
