@@ -238,6 +238,20 @@
 
 ---
 
+## quiz_attempts — 讲义自测
+
+仅本人在当前班级下读写。资料软删后关联练习不可见，资料、班级或用户硬删时级联删除。数据无向量、缓存和附件副本，备份随既有周期轮转。
+
+| 字段 | 类型 | 约束与含义 | 分级 |
+| --- | --- | --- | --- |
+| `id` | `CHAR(26)` | PK，ULID | 内部 |
+| `class_id` | `VARCHAR(26)` | 非空，FK `classes.id` | 内部 |
+| `material_id` | `VARCHAR(26)` | 非空，FK `materials.id`，索引 | 内部 |
+| `created_by` | `VARCHAR(26)` | 非空，FK `users.id`，作答人 | 敏感 |
+| `questions` | `JSON` | 非空，有序题目、答案及出处快照 | 敏感 |
+| `result` | `JSON` | NULL 表示未提交，否则为首次提交的有序作答与成绩快照 | 敏感 |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | 非空，UTC 创建与更新时间 | 内部 |
+
 ## 派生存储（非关系库）
 
 | 存储 | 内容 | 一致性 |

@@ -208,7 +208,7 @@ async def list_chunks(
     material = await get_material(session, principal, material_id)
     offset = (chunk_page - 1) * CHUNK_PAGE_SIZE
     rows = await chunks_repo.list_by_material(
-        session, material.id, offset=offset, limit=CHUNK_PAGE_SIZE
+        session, material.id, material.class_id, offset=offset, limit=CHUNK_PAGE_SIZE
     )
     return [
         (row.chunk_index, row.content, row.char_count, row.char_start, row.char_end) for row in rows

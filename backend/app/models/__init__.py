@@ -16,6 +16,7 @@ from app.models.base import Base, TimestampMixin
 from app.models.classroom import ClassRoom, Membership
 from app.models.material import Chunk, Material
 from app.models.mcp import McpServer, McpTool, McpToolCall
+from app.models.quiz import QuizAttempt
 from app.models.user import User
 
 __all__ = [
@@ -31,6 +32,7 @@ __all__ = [
     "McpToolCall",
     "Membership",
     "Message",
+    "QuizAttempt",
     "Session",
     "Skill",
     "TimestampMixin",
