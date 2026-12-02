@@ -47,6 +47,22 @@ async def count_active(session: AsyncSession, class_id: str) -> int:
     return int(result.scalar_one())
 
 
+async def list_by_ids_in_class(
+    session: AsyncSession, material_ids: list[str], class_id: str
+) -> list[Material]:
+    """绑定校验用：只返回本班未删除的命中行，跨班与不存在同样查不到。"""
+    if not material_ids:
+        return []
+    result = await session.execute(
+        select(Material).where(
+            Material.id.in_(material_ids),
+            Material.class_id == class_id,
+            Material.deleted_at.is_(None),
+        )
+    )
+    return list(result.scalars().all())
+
+
 def _page_statement(class_id: str, status: str | None, sort: str, order: str) -> Select[Any]:
     statement = select(Material).where(Material.class_id == class_id, Material.deleted_at.is_(None))
     if status:
