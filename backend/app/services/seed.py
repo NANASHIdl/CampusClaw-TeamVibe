@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from pathlib import Path
 
@@ -22,13 +23,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.ids import new_ulid
 from app.core.security import hash_password
-from app.models import ClassRoom, Material, Membership, User
+from app.models import ClassRoom, Material, Membership, Skill, User
 from app.repositories import classes as classes_repo
 from app.repositories import materials as materials_repo
+from app.repositories import skills as skills_repo
 from app.repositories import users as users_repo
 from app.repositories.base import session_scope
 from app.services.ingest import process_material
 from app.services.materials import storage_dir
+from app.services.skill_source import parse_skill_source
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +97,62 @@ def _derive_email(email: str, suffix: str) -> str:
         return f"{email}{suffix}"
     local, domain = email.split("@", 1)
     return f"{local}{suffix}@{domain}"
+
+
+# 两份预置「解题引导」技能（课件第 5 课原文，A 班）。seed_key 保证重复启动幂等。
+PRESET_SKILLS: list[tuple[str, str]] = [
+    (
+        "preset-math-guide",
+        "名称：数学解题引导\n"
+        "适用条件：方程,去括号,分数,通分,面积,应用题,未知数,行程\n"
+        "资料：数学\n"
+        "工具：knowledge_search\n"
+        "启用：是\n"
+        "\n"
+        "学生正在自己做数学作业，往往已经写了一步。先看懂他卡在某一步，只指出下一步该检查什么，"
+        "例如去括号有没有乘到每一项、分母不同要不要先通分、该设哪个未知数。"
+        "不要算出最终得数，不要把整道题做完。依据只用数学自学笔记，并标出材料标题和位置。",
+    ),
+    (
+        "preset-chinese-guide",
+        "名称：语文解题引导\n"
+        "适用条件：春晓,默写,阅读,中心,作文,开头,古诗,词语\n"
+        "资料：语文\n"
+        "工具：knowledge_search\n"
+        "启用：是\n"
+        "\n"
+        "学生正在自己背诵、做阅读或改作文，卡在某一句。先接住他已经写出的那一句，"
+        "告诉他往前看哪一句、找哪类句子。不要把诗的下一句、中心句或改好的段落直接写出来。"
+        "依据只用语文自学笔记，并标出材料标题和位置。",
+    ),
+]
+
+
+async def _ensure_preset_skills(session: AsyncSession, class_id: str) -> int:
+    created = 0
+    for seed_key, source in PRESET_SKILLS:
+        if await skills_repo.get_by_seed_key(session, seed_key) is not None:
+            continue
+        parsed = parse_skill_source(source)
+        if await skills_repo.name_taken(session, class_id, parsed.name):
+            continue
+        skills_repo.add(
+            session,
+            Skill(
+                id=new_ulid(),
+                class_id=class_id,
+                name=parsed.name,
+                trigger_text=parsed.trigger_text,
+                description=parsed.description,
+                tools_json=json.dumps(parsed.tools, ensure_ascii=False),
+                source_text=source,
+                subject_text=parsed.subject_text,
+                enabled=parsed.enabled,
+                seed_key=seed_key,
+            ),
+        )
+        created += 1
+    return created
 
 
 async def _ensure_user(session: AsyncSession, email: str, display_name: str, password: str) -> User:
@@ -211,6 +270,7 @@ async def ensure_seed_data() -> None:
 
         pending = await _ensure_materials(session, room_a, teacher.id)
         pending += await _ensure_materials(session, room_b, teacher_b.id)
+        preset_skills = await _ensure_preset_skills(session, room_a.id)
         await session.commit()
 
     # 入库放在事务外：嵌入与向量库都是外部调用（02 §5）
@@ -219,5 +279,5 @@ async def ensure_seed_data() -> None:
 
     logger.info(
         "seed_ready",
-        extra={"classes": 2, "materials_ingested": len(pending)},
+        extra={"classes": 2, "materials_ingested": len(pending), "preset_skills": preset_skills},
     )
