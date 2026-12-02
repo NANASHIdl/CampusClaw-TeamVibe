@@ -12,6 +12,7 @@ const quiz = ref<QuizAttempt | null>(null)
 const counts = ref<QuizCounts>({ choice: 2, blank: 2, short: 2 })
 const kinds = ['choice', 'blank', 'short'] as const
 const answers = ref<string[]>([])
+const answeredCount = computed(() => answers.value.filter((answer) => answer.trim()).length)
 const busy = ref(false)
 const error = ref('')
 const configured = computed(() => Object.values(counts.value).some(Boolean))
@@ -100,6 +101,18 @@ onScopeDispose(() => operation++)
       </el-button>
     </form>
     <form v-if="quiz && !quiz.result" @submit.prevent="submit">
+      <p role="status" aria-live="polite" aria-atomic="true">
+        {{
+          copy.quiz.progress
+            .replace('{answered}', String(answeredCount))
+            .replace('{total}', String(quiz.questions.length))
+        }}
+        {{
+          complete
+            ? copy.quiz.readyToSubmit
+            : copy.quiz.remaining.replace('{count}', String(quiz.questions.length - answeredCount))
+        }}
+      </p>
       <ol>
         <li v-for="(question, index) in quiz.questions" :key="index">
           <fieldset :disabled="busy">
