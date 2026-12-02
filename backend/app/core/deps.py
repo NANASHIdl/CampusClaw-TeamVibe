@@ -21,7 +21,7 @@ from app.core.config import get_settings
 from app.core.errors import ApiError, ErrorCode
 from app.core.logging import get_logger
 from app.repositories.base import session_scope
-from app.services.auth import Principal, resolve_principal
+from app.services.auth import Principal, resolve_principal, resolve_principal_bearer
 
 logger = get_logger(module="api")
 
@@ -37,18 +37,37 @@ def session_cookie_name() -> str:
 
 
 def get_session_token(request: Request) -> str:
-    """令牌只从 HttpOnly Cookie 取；不读 Authorization、不读 query（03 §5）。"""
+    """Cookie 令牌只从 HttpOnly Cookie 取；不读 query（03 §5）。"""
     return request.cookies.get(session_cookie_name(), "")
 
 
+def get_bearer_token(request: Request) -> str:
+    """Bearer 令牌只从 Authorization 头取（第 5 课双凭据，ID-20）。
+
+    方案必须是 Bearer、令牌非空且不含空格；角色/班级声明头（X-Role 等）一概不读。
+    """
+    header = request.headers.get("authorization", "")
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer":
+        return ""
+    token = token.strip()
+    if not token or " " in token:
+        return ""
+    return token
+
+
 async def get_current_user(request: Request) -> Principal:
-    """解析当前登录主体。会话不存在 / 过期一律 401 `1101`。"""
-    token = get_session_token(request)
-    if not token:
+    """解析当前登录主体：先 Cookie，无 Cookie 再 Bearer。皆无/无效一律 401 `1101`。"""
+    cookie_token = get_session_token(request)
+    bearer_token = get_bearer_token(request) if not cookie_token else ""
+    if not cookie_token and not bearer_token:
         raise ApiError(ErrorCode.UNAUTHENTICATED)
 
     async with session_scope() as session:
-        principal = await resolve_principal(session, token)
+        if cookie_token:
+            principal = await resolve_principal(session, cookie_token)
+        else:
+            principal = await resolve_principal_bearer(session, bearer_token)
 
     if principal is None:
         raise ApiError(ErrorCode.UNAUTHENTICATED)

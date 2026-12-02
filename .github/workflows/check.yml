@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, "2026-12-01-am-*"]
+  workflow_dispatch:
 
 jobs:
   gate:
@@ -20,11 +21,11 @@ jobs:
         env:
           POSTGRES_USER: campusclaw
           POSTGRES_PASSWORD: campusclaw
-          POSTGRES_DB: campusclaw
+          POSTGRES_DB: campusclaw_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U campusclaw -d campusclaw"
+          --health-cmd "pg_isready -U campusclaw -d campusclaw_test"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -35,7 +36,8 @@ jobs:
     env:
       APP_ENV: test
       WEB_PORT: "8080"
-      DATABASE_URL: postgresql+asyncpg://campusclaw:campusclaw@localhost:5432/campusclaw
+      DATABASE_URL: postgresql+asyncpg://campusclaw:campusclaw@localhost:5432/campusclaw_test
+      TEST_DATABASE_URL: postgresql+asyncpg://campusclaw:campusclaw@localhost:5432/campusclaw_test
       QDRANT_URL: http://localhost:6333
       LLM_BASE_URL: http://127.0.0.1:9/llm
       LLM_API_KEY: ci-key
@@ -74,7 +76,9 @@ jobs:
         run: cd frontend && npm ci --no-audit --no-fund
 
       - name: 文档与规约门禁
-        run: make check-docs
+        run: |
+          make check-docs
+          make spec-validate CHANGE=2026-12-01-assistant-mcp
 
       # 只审生产依赖：devDependencies（eslint / vitest / playwright）不进最终镜像，
       # 它们的告警单独分诊，不让构建工具链的 CVE 阻断业务门禁。
