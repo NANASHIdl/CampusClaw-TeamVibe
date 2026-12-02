@@ -148,3 +148,12 @@ docker compose start qdrant
 ## 团队
 
 CampusClaw · TeamVibe。主干保护规则、评审人与响应时限见 `docs/specs/08-评审与完成定义规范.md`。
+
+
+### 本地 MCP 凭据与测试数据库
+
+浏览器登录使用会话 Cookie。命令行客户端需要 Bearer 时，在登录请求加 `X-Auth-Mode: bearer`，并使用响应的 `access_token`。两种凭据共用注销，分别执行各自的有效期。
+
+本地演示时，在 `.env` 将 `mcp-demo` 加到 `ALLOWED_OUTBOUND_HOSTS`，并用 `MCP_CREDENTIALS_JSON` 配置名称、允许使用该凭据的完整基础地址和令牌。例如 `{"campus_demo":{"base_url":"http://mcp-demo:8090","token":"<本机演示令牌>"}}`。演示服务的 `MCP_AUTH_TOKEN` 使用同一个本机值。教师在登记页填入 `campus_demo`。旧记录升级后需要重新选择凭据引用并连接。已在旧版本中登记过的密钥应轮换，并按现有备份轮转流程处理历史备份。
+
+接口测试需要独立 PostgreSQL 数据库 `campusclaw_test`。设置 `TEST_DATABASE_URL` 后运行 `make test-api`，测试会为每个用例创建并清理独立 schema。
