@@ -7,7 +7,7 @@
  */
 
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
@@ -27,6 +27,7 @@ const state = ref<ViewState>('loading')
 const detail = ref<MaterialDetail | null>(null)
 const errorMessage = ref('')
 const downloading = ref(false)
+let loadRequest = 0
 
 const materialId = computed(() => String(route.params.id ?? ''))
 const searchable = computed(() => detail.value?.status === 'ready')
@@ -38,12 +39,17 @@ function formatSize(bytes: number): string {
 }
 
 async function load(): Promise<void> {
+  const request = ++loadRequest
+  const id = materialId.value
   state.value = 'loading'
   errorMessage.value = ''
   try {
-    detail.value = await getMaterial(materialId.value)
+    const material = await getMaterial(id)
+    if (request !== loadRequest || id !== materialId.value) return
+    detail.value = material
     state.value = 'ready'
   } catch (error) {
+    if (request !== loadRequest || id !== materialId.value) return
     errorMessage.value = (error as ApiError).message || copy.viewState.errorTitle
     state.value = 'error'
   }
@@ -68,6 +74,7 @@ async function handleDownload(): Promise<void> {
 
 watch(materialId, load)
 onMounted(load)
+onScopeDispose(() => loadRequest++)
 </script>
 
 <template>

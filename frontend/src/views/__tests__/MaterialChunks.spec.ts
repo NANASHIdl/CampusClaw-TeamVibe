@@ -160,3 +160,51 @@ it('MCPG-01 详情翻页不卸载自测，不丢失未提交作答（01 §5）',
   expect(wrapper.text()).toContain('正文200')
   wrapper.unmount()
 })
+
+it.each(['成功', '失败'])('MCPG-01 切换资料后忽略旧首屏请求的%s结果（01 §4）', async (outcome) => {
+  let resolveOld!: (value: MaterialDetail) => void
+  let rejectOld!: (reason: Error) => void
+  const pending = new Promise<MaterialDetail>((resolve, reject) => {
+    resolveOld = resolve
+    rejectOld = reject
+  })
+  vi.mocked(getMaterial).mockImplementation((id) =>
+    id === 'a' ? pending : Promise.resolve({ ...detail('b', 1), title: '讲义 B' }),
+  )
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/materials/:id', component: MaterialDetailView }],
+  })
+  await router.push('/materials/a')
+  const wrapper = mount(MaterialDetailView, {
+    global: {
+      plugins: [router],
+      stubs: {
+        MaterialQuiz: true,
+        ElPagination: true,
+        ElButton: true,
+        ElTag: true,
+        ElSkeleton: true,
+        ElEmpty: { props: ['description'], template: '<p>{{ description }}</p>' },
+        ElAlert: true,
+      },
+    },
+  })
+  try {
+    await router.push('/materials/b')
+    await flushPromises()
+    expect(wrapper.get('h1').text()).toBe('讲义 B')
+
+    if (outcome === '成功') resolveOld({ ...detail('a', 0), title: '讲义 A' })
+    else rejectOld(new Error('旧资料加载失败'))
+    await flushPromises()
+
+    expect(getMaterial).toHaveBeenNthCalledWith(1, 'a')
+    expect(getMaterial).toHaveBeenNthCalledWith(2, 'b')
+    expect(wrapper.get('h1').text()).toBe('讲义 B')
+    expect(wrapper.get('.cc-chunk__body').text()).toBe('正文1')
+    expect(wrapper.text()).not.toContain('旧资料加载失败')
+  } finally {
+    wrapper.unmount()
+  }
+})
