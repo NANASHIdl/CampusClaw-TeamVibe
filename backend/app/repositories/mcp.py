@@ -1,6 +1,6 @@
 """MCP 服务器登记与工具清单缓存。归属条件写进查询（AGENTS.md §1.1）。
 
-auth_token 是机密级列：本模块只做读写，任何出参转换不得携带它。
+credential_ref 只引用部署环境中的密钥，本模块只读写非机密标识。
 """
 
 from __future__ import annotations
@@ -68,6 +68,13 @@ async def tool_in_catalog(session: AsyncSession, server_id: str, tool_name: str)
         select(McpTool.id).where(McpTool.server_id == server_id, McpTool.name == tool_name).limit(1)
     )
     return result.first() is not None
+
+
+async def get_tool(session: AsyncSession, server_id: str, tool_name: str) -> McpTool | None:
+    result = await session.execute(
+        select(McpTool).where(McpTool.server_id == server_id, McpTool.name == tool_name)
+    )
+    return result.scalar_one_or_none()
 
 
 async def replace_tools(session: AsyncSession, server_id: str, tools: list[McpTool]) -> None:

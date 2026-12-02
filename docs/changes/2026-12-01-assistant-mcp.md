@@ -155,3 +155,45 @@
   sse.spec.ts 8 条：跨分片、多帧、半帧缓冲、坏帧跳过、逐字符等价）/ `format:check` 全过。
 - `scripts/layout-check.sh` / `docs-lint.sh` / `secret-scan.sh` 全过。
 - 浏览器实测（dev server + 容器链路）留待第 7 组容器验收一并执行。
+
+## 第 5 组：MCP 服务与宿主接入（tasks 5.1–5.5）
+
+### 改了什么
+
+- `mcp-server/server.py`（仓库根子项目，单文件）：JSON-RPC 2.0，`POST /mcp` 单入口 +
+  `GET /health`（免令牌）。三方法 initialize（能力协商，仅 tools，交集为空拒绝）/
+  tools/list / tools/call；错误码 -32700/-32600/-32601/-32602，鉴权失败 -32001（HTTP 401）。
+  令牌逐请求读 `MCP_AUTH_TOKEN`（轮换免重启；留空拒绝一切调用）。两个工具只给提示不给
+  最终答案：formula_hint（关键词→步骤提示）、unit_convert（长度/质量/时间换算，量纲不符
+  isError=true）。依赖复用 `backend/requirements.lock`，**不新增依赖**。
+- `Dockerfile.mcp` + compose 服务 `mcp-demo`：与 api 同网、expose 8090 不映射宿主端口、
+  令牌经 `.env` 注入不进镜像层、/health 健康检查、USER 10001。
+- 宿主客户端 `integrations/mcp.py`：连接=initialize+tools/list 两步，任一失败抛
+  `McpConnectError`（可读原因）；`call_tool` 永不抛，传输失败/工具自报错误折成
+  `CallResult(ok=False, text=原因)` 供第 6 组循环回传模型。出站地址校验 http(s) +
+  白名单（配置了 ALLOWED_OUTBOUND_HOSTS 才收紧）。日志 mcp_call 记 method/host/ok/latency_ms。
+- 宿主 API `/api/v1/mcp/servers`（全教师 only，学生 404 1202）：登记 201/列表/详情/
+  修改/删除/连接/断开/列工具。出参只有 `has_auth` 布尔，令牌原值不回传；跨班与不存在
+  一律 1301 逐字节一致。连接成功整体替换清单（先删后插，连两次不翻倍）；失败停未连接、
+  记 last_error、旧清单不动，API 回 502 1504；断开清空且幂等；改地址/令牌重置连接，
+  只改名不重置。删除 CASCADE 清清单，调用记录表不受影响（快照列，第 6 组验证）。
+- **真实缺陷修复**：出站 httpx 客户端默认 `trust_env=True` 会解析机器代理环境变量，
+  本机 `NO_PROXY` 含 `[::1]` 时 httpx 构造即崩（Invalid port）。mcp/llm/embedding/probes
+  四处客户端统一 `trust_env=False`——宿主出站行为不随开发机代理设置漂移。
+
+### 依据哪条规约
+
+- `openspec/.../specs/mcp-tools/spec.md` MC-01 … MC-10、MC-16
+- `docs/specs/05-部署运维规范.md` §1 锁文件构建/非 root/健康检查；AGENTS.md §1.1/§1.3
+- 课件第 6 课 mcp-model / binding / bridge / security 四页（协议形状、连接五步、令牌边界）
+
+### 怎么验证（本机实测）
+
+- `pytest -q tests` → **132 passed**（新增 25 条：mcp-server 协议 13 条含 MC-16 全路径；
+  宿主管理 5 条含 MC-01/02/03/07；连接 7 条含 MC-04/05/06 与修改重置/删除）。
+  连接用例把宿主 httpx 流量直连进程内 mcp-server 应用（真实 JSON-RPC 往返，不打外网）；
+  不可达用例走真实连接失败路径（127.0.0.1:1 无监听）。
+- `ruff check` / `ruff format --check`（124 files）/ `mypy app`（78 files）/
+  `layout-check.sh` / `docs-lint.sh` / `secret-scan.sh` 全过。
+- compose YAML 解析校验通过（mcp-demo 无 ports 映射、令牌插值、健康检查齐）；
+  `docker compose config` 需本机 `.env`，容器起栈验收留待第 7 组。
