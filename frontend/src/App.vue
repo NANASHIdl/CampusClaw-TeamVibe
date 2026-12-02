@@ -46,6 +46,7 @@ async function handleSignOut(): Promise<void> {
       <nav class="cc-header__nav" :aria-label="copy.nav.label">
         <RouterLink to="/materials">{{ copy.nav.materials }}</RouterLink>
         <RouterLink to="/search">{{ copy.nav.search }}</RouterLink>
+        <RouterLink to="/ask">{{ copy.nav.ask }}</RouterLink>
         <template v-if="auth.user?.role === 'teacher'">
           <RouterLink to="/agents">{{ copy.nav.agents }}</RouterLink>
           <RouterLink to="/skills">{{ copy.nav.skills }}</RouterLink>
