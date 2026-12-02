@@ -55,6 +55,12 @@ export interface Citation {
   snippet: string
 }
 
+export interface ToolCallEvent {
+  ref: string
+  status: 'ok' | 'rejected' | 'error'
+  text: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -64,6 +70,8 @@ export interface ChatMessage {
   prompt_version: number | null
   truncated: boolean
   created_at: string
+  /** 仅本次流式应答携带（meta.tool_calls）；历史回放不含 */
+  tool_calls?: ToolCallEvent[]
 }
 
 export interface SessionDetail extends SessionSummary {

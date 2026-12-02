@@ -50,6 +50,7 @@ async function handleSignOut(): Promise<void> {
         <template v-if="auth.user?.role === 'teacher'">
           <RouterLink to="/agents">{{ copy.nav.agents }}</RouterLink>
           <RouterLink to="/skills">{{ copy.nav.skills }}</RouterLink>
+          <RouterLink to="/mcp">{{ copy.nav.mcp }}</RouterLink>
         </template>
         <RouterLink to="/health">{{ copy.nav.health }}</RouterLink>
       </nav>

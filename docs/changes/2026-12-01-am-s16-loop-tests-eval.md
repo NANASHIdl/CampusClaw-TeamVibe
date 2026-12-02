@@ -6,7 +6,7 @@
 ## 范围
 
 - `tests/api/mcp/test_tool_loop.py`：API 级工具循环用例——候选集最小权限、参数校验被拒、注入整条丢弃、轮次/累计超限优雅降级、记录五问、`meta.tool_calls` 先于正文、服务器删除不落记录、令牌不回传。
-- `tests/support.py`：补工具循环夹具（进程内 MCP 替身、可编排的模型提议替身）。
+- `tests/support.py`：补 `stub_chat` 可编排的模型提议替身（MCP 替身在用例内 monkeypatch）。
 - `tests/eval/`：20 条评测集（cases.jsonl）+ 评测 harness（真实路由/检索/剥编号管线 + 确定性模型替身，替身故意多标伪造 [99] 并跨 delta 切分编号）。
 - `app/prompts/answer_v1.md`：版本头补 `pass: 20/20` 评测结论行（06 §7 版本头要求）。
 - `docs/eval/2026-12-01-answer-v1.md`：评测结论归档。

@@ -19,6 +19,7 @@ import {
   type ChatMessage,
   type Citation,
   type SessionSummary,
+  type ToolCallEvent,
 } from '@/api/assistant'
 import { streamAsk } from '@/api/sse'
 import { copy } from '@/constants/copy'
@@ -28,6 +29,7 @@ interface PendingMessage {
   citations: Citation[]
   skillName: string | null
   truncated: boolean
+  toolCalls: ToolCallEvent[]
 }
 
 const sessions = ref<SessionSummary[]>([])
@@ -67,6 +69,18 @@ function citationCountText(count: number): string {
 
 function citationLocation(index: number): string {
   return copy.ask.citationLocation.replace('{index}', String(index))
+}
+
+function toolStatusText(status: ToolCallEvent['status']): string {
+  if (status === 'ok') return copy.ask.toolStatusOk
+  if (status === 'rejected') return copy.ask.toolStatusRejected
+  return copy.ask.toolStatusError
+}
+
+function toolStatusType(status: ToolCallEvent['status']): 'success' | 'warning' | 'danger' {
+  if (status === 'ok') return 'success'
+  if (status === 'rejected') return 'warning'
+  return 'danger'
 }
 
 async function loadSessions(): Promise<void> {
@@ -117,6 +131,7 @@ function finalizePending(id: string, truncated: boolean): void {
     prompt_version: null,
     truncated,
     created_at: new Date().toISOString(),
+    tool_calls: pending.value.toolCalls,
   })
   pending.value = null
 }
@@ -144,7 +159,7 @@ async function send(): Promise<void> {
     truncated: false,
     created_at: new Date().toISOString(),
   })
-  pending.value = { content: '', citations: [], skillName: null, truncated: false }
+  pending.value = { content: '', citations: [], skillName: null, truncated: false, toolCalls: [] }
   let gotMeta = false
   let doneId = ''
   try {
@@ -154,9 +169,11 @@ async function send(): Promise<void> {
         const data = event.data as {
           citations?: Citation[]
           skill?: { name?: string } | null
+          tool_calls?: ToolCallEvent[]
         }
         pending.value.citations = data.citations ?? []
         pending.value.skillName = data.skill?.name ?? null
+        pending.value.toolCalls = data.tool_calls ?? []
       } else if (event.event === 'delta') {
         pending.value.content += String((event.data as { text?: string }).text ?? '')
       } else if (event.event === 'done') {
@@ -255,6 +272,19 @@ onBeforeUnmount(() => {
               <div v-if="message.role === 'assistant'" class="cc-ask__meta">
                 <el-tag size="small" type="info">{{ skillText(message.skill_name) }}</el-tag>
               </div>
+              <div v-if="message.tool_calls && message.tool_calls.length > 0" class="cc-ask__tools">
+                <span class="cc-ask__tools-label">{{ copy.ask.toolCalls }}</span>
+                <el-tooltip
+                  v-for="call in message.tool_calls"
+                  :key="call.ref"
+                  :content="call.text"
+                  placement="top"
+                >
+                  <el-tag size="small" :type="toolStatusType(call.status)">
+                    {{ call.ref }} · {{ toolStatusText(call.status) }}
+                  </el-tag>
+                </el-tooltip>
+              </div>
               <el-collapse v-if="message.citations.length > 0" class="cc-ask__citations">
                 <el-collapse-item :title="citationCountText(message.citations.length)">
                   <div v-for="cite in message.citations" :key="cite.n" class="cc-ask__citation">
@@ -273,6 +303,19 @@ onBeforeUnmount(() => {
               </p>
               <div class="cc-ask__meta">
                 <el-tag size="small" type="info">{{ skillText(pending.skillName) }}</el-tag>
+              </div>
+              <div v-if="pending.toolCalls.length > 0" class="cc-ask__tools">
+                <span class="cc-ask__tools-label">{{ copy.ask.toolCalls }}</span>
+                <el-tooltip
+                  v-for="call in pending.toolCalls"
+                  :key="call.ref"
+                  :content="call.text"
+                  placement="top"
+                >
+                  <el-tag size="small" :type="toolStatusType(call.status)">
+                    {{ call.ref }} · {{ toolStatusText(call.status) }}
+                  </el-tag>
+                </el-tooltip>
               </div>
               <el-collapse v-if="pending.citations.length > 0" class="cc-ask__citations">
                 <el-collapse-item :title="citationCountText(pending.citations.length)">
@@ -423,6 +466,19 @@ onBeforeUnmount(() => {
 
 .cc-ask__meta {
   margin-top: 8px;
+}
+
+.cc-ask__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.cc-ask__tools-label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .cc-ask__citations {
