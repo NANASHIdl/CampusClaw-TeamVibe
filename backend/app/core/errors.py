@@ -60,6 +60,7 @@ class ErrorCode(IntEnum):
     LLM_UNREACHABLE = 1501
     VECTOR_UNREACHABLE = 1502
     STORAGE_UNREACHABLE = 1503
+    MCP_UNREACHABLE = 1504  # MCP 服务器连接失败（远端不可达/鉴权失败），HTTP 502
 
     # 1600–1699 频率限制（429）
     RATE_LIMITED = 1601
@@ -87,6 +88,7 @@ HTTP_STATUS: dict[ErrorCode, int] = {
     ErrorCode.LLM_UNREACHABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
     ErrorCode.VECTOR_UNREACHABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
     ErrorCode.STORAGE_UNREACHABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
+    ErrorCode.MCP_UNREACHABLE: status.HTTP_502_BAD_GATEWAY,
     ErrorCode.RATE_LIMITED: status.HTTP_429_TOO_MANY_REQUESTS,
     ErrorCode.INTERNAL: status.HTTP_500_INTERNAL_SERVER_ERROR,
 }
@@ -129,6 +131,7 @@ DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.LLM_UNREACHABLE: "模型服务暂不可用",
     ErrorCode.VECTOR_UNREACHABLE: "检索服务暂不可用，可改用关键词模式",
     ErrorCode.STORAGE_UNREACHABLE: "文件服务暂不可用",
+    ErrorCode.MCP_UNREACHABLE: "无法连接 MCP 服务器，请检查地址与令牌",
     ErrorCode.RATE_LIMITED: "请求过于频繁，请稍后再试",
     ErrorCode.INTERNAL: "服务内部错误",
 }

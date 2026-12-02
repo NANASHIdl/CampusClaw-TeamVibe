@@ -23,6 +23,17 @@ async def get_by_token_hash(session: AsyncSession, token_hash: str) -> AuthSessi
     return result.scalar_one_or_none()
 
 
+async def get_by_id(session: AsyncSession, session_id: str) -> AuthSession | None:
+    """按 jti（=会话行编号）取行，Bearer 校验链用。"""
+    result = await session.execute(select(AuthSession).where(AuthSession.id == session_id))
+    return result.scalar_one_or_none()
+
+
+async def delete_by_id(session: AsyncSession, session_id: str) -> int:
+    result = await session.execute(delete(AuthSession).where(AuthSession.id == session_id))
+    return affected_rows(result)
+
+
 async def delete_by_token_hash(session: AsyncSession, token_hash: str) -> int:
     result = await session.execute(delete(AuthSession).where(AuthSession.token_hash == token_hash))
     return affected_rows(result)
