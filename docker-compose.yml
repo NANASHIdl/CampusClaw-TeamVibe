@@ -95,6 +95,35 @@ services:
       - qdrantdata:/qdrant/storage
     restart: unless-stopped
 
+  # 演示 MCP 服务器（第 6 课）：与 api 同网，不映射宿主端口。
+  # 令牌经 .env 注入；留空则服务器拒绝一切调用（不是免认证）。
+  mcp-demo:
+    image: campusclaw-mcp:local
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    environment:
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+    expose:
+      - "8090"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys, urllib.request
+          try:
+              with urllib.request.urlopen("http://127.0.0.1:8090/health", timeout=3) as r:
+                  sys.exit(0 if r.status == 200 else 1)
+          except Exception:
+              sys.exit(1)
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+
   web:
     build:
       context: .
