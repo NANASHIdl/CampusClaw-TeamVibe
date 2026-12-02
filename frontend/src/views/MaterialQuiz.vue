@@ -20,6 +20,23 @@ const complete = computed(
 )
 let operation = 0
 
+const reviewFilter = ref<'all' | 'incorrect' | 'short'>('all')
+const reviewMarks = computed(() =>
+  (quiz.value?.result?.marks ?? [])
+    .map((mark, index) => ({ mark, index }))
+    .filter(
+      ({ mark }) =>
+        reviewFilter.value === 'all' ||
+        (reviewFilter.value === 'incorrect' ? mark.correct === false : mark.correct === null),
+    ),
+)
+watch(
+  () => quiz.value?.id,
+  () => {
+    reviewFilter.value = 'all'
+  },
+)
+
 function setAttempt(attempt: QuizAttempt): void {
   quiz.value = attempt
   answers.value =
@@ -136,8 +153,22 @@ onScopeDispose(() => operation++)
         {{ copy.quiz.score }} {{ quiz.result.score }} / {{ quiz.result.objective_total }}
       </p>
       <p v-else>{{ copy.quiz.selfCheck }}</p>
+      <p>
+        <label>
+          <span>{{ copy.quiz.reviewFilter }}</span>
+          <select v-model="reviewFilter">
+            <option value="all">{{ copy.quiz.reviewAll }}</option>
+            <option value="incorrect">{{ copy.quiz.reviewIncorrect }}</option>
+            <option value="short">{{ copy.quiz.reviewShort }}</option>
+          </select>
+        </label>
+      </p>
+      <el-empty
+        v-if="reviewMarks.length === 0"
+        :description="reviewFilter === 'incorrect' ? copy.quiz.noIncorrect : copy.quiz.noShort"
+      />
       <ol>
-        <li v-for="(mark, index) in quiz.result.marks" :key="index">
+        <li v-for="{ mark, index } in reviewMarks" :key="index" :value="index + 1">
           <p>
             <strong>{{ quiz.questions[index]?.prompt }}</strong>
           </p>

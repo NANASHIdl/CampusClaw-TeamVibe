@@ -149,6 +149,10 @@ docker compose start qdrant
 | 改后端代码前 | `docs/specs/02-后端开发规范.md`、`.cursor/rules/backend.mdc` |
 | 提交前 | `docs/specs/08-评审与完成定义规范.md`、`docs/lesson-07/01-checklist.md` |
 
+### 自测错题与简答筛选
+
+学生提交后按全部、客观错题、简答题筛选结果；保留原题号、出处和原始总分，空集合给出明确提示。
+
 ## 团队
 
 CampusClaw · TeamVibe。主干保护规则、评审人与响应时限见 `docs/specs/08-评审与完成定义规范.md`。
