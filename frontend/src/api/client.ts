@@ -13,6 +13,8 @@ import axios, { AxiosError, type AxiosRequestConfig } from 'axios'
 
 import { copy } from '@/constants/copy'
 
+import { presentationActive, presentationRequest } from './presentation'
+
 export interface Envelope<T> {
   code: number
   message: string
@@ -88,6 +90,11 @@ function toApiError(error: unknown): ApiError {
 
 /** 发一个业务请求并返回 data；code !== 0 一律抛 ApiError。 */
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  if (presentationActive()) {
+    const data = await presentationRequest(config)
+    if (data === undefined) throw new ApiError(1301, copy.error.notFound)
+    return data as T
+  }
   try {
     const response = await http.request<Envelope<T>>(config)
     const envelope = response.data

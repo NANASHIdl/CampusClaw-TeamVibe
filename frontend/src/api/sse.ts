@@ -8,6 +8,7 @@
 
 import { ApiError, newUlid } from './client'
 import { copy } from '@/constants/copy'
+import { presentationActive, preparePresentationAnswer } from './presentation'
 
 export interface SseEvent {
   event: string
@@ -53,6 +54,24 @@ export async function* streamAsk(
   content: string,
   signal?: AbortSignal,
 ): AsyncGenerator<SseEvent> {
+  if (presentationActive()) {
+    const answer = preparePresentationAnswer(sessionId, content)
+    if (!answer) throw new ApiError(1301, copy.error.notFound)
+    signal?.throwIfAborted()
+    yield {
+      event: 'meta',
+      data: { citations: answer.citations, skill: { name: answer.skillName } },
+    }
+    for (const text of answer.content) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      signal?.throwIfAborted()
+      yield { event: 'delta', data: { text } }
+    }
+    signal?.throwIfAborted()
+    answer.save()
+    yield { event: 'done', data: { message_id: answer.id, truncated: false } }
+    return
+  }
   const response = await fetch(`/api/v1/sessions/${sessionId}/messages`, {
     method: 'POST',
     credentials: 'include',
