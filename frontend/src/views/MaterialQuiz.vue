@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { getActivePinia } from 'pinia'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { createQuiz, readQuiz, submitQuiz, type QuizAttempt, type QuizCounts } from '@/api/quiz'
 import { copy } from '@/constants/copy'
+import { useDemoStore } from '@/stores/demo'
 
 const props = defineProps<{ materialId: string }>()
 const route = useRoute()
 const router = useRouter()
+const demo = getActivePinia() ? useDemoStore() : null
 const quiz = ref<QuizAttempt | null>(null)
 const counts = ref<QuizCounts>({ choice: 2, blank: 2, short: 2 })
 const kinds = ['choice', 'blank', 'short'] as const
@@ -53,9 +56,23 @@ async function run(action: () => Promise<QuizAttempt>, remember = false): Promis
     if (current !== operation) return
     if (attempt.material_id !== props.materialId) throw new Error(copy.error.notFound)
     setAttempt(attempt)
+    if (demo?.demoQuizId === attempt.id && demo.demoMaterialId === props.materialId) {
+      demo.completeAction(
+        'student-quiz',
+        Boolean(attempt.result?.marks.length),
+        attempt.result?.marks.length
+          ? copy.demoTour.steps.studentQuiz.done
+          : copy.demoTour.steps.studentQuiz.noResult,
+      )
+    }
     if (remember) await router.replace({ query: { ...route.query, quiz: attempt.id } })
   } catch (cause) {
-    if (current === operation) error.value = (cause as Error).message || copy.error.unknown
+    if (current === operation) {
+      error.value = (cause as Error).message || copy.error.unknown
+      if (demo?.demoQuizId && demo.demoQuizId === route.query.quiz) {
+        demo.completeAction('student-quiz', false, error.value)
+      }
+    }
   } finally {
     if (current === operation) busy.value = false
   }

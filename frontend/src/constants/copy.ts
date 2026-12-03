@@ -352,4 +352,111 @@ export const copy = {
     noHitActionSearch: '换个关键词再试',
     noHitActionUpload: '请教师补充资料',
   },
+
+  demoTour: {
+    triggerButton: '开始功能演示',
+    triggerRunning: '演示进行中…',
+    triggerHint: '无需登录。用样例讲义体验教师备课和学生学习，点击「下一步」推进。',
+    sampleTag: '样例数据',
+    roleTeacher: '教师端',
+    roleStudent: '学生端',
+    roleSystem: '全局',
+    stepCounter: '步骤 {current} / {total}',
+    finishedTag: '演示完成',
+    next: '下一步',
+    stop: '结束演示',
+    close: '关闭',
+    actionTimeout: '等待页面操作超时。请检查当前页面和服务状态。',
+    navigationFailed: '无法打开当前演示页面。',
+    failedTag: '演示未完成',
+    steps: {
+      teacherLogin: {
+        title: '进入教师视角',
+        status: '正在打开演示班的教师资料列表…',
+        done: '已进入教师视角。',
+        description: '现在进入演示班的教师视角。教师可管理本班资料、配置助教和教学工具。',
+      },
+      teacherUpload: {
+        title: '上传课程资料',
+        status: '正在上传演示讲义并等待切片与向量入库…',
+        description:
+          '教师上传讲义后，系统会处理并将它加入本班资料。入库后，本班学生就能查看、检索这份讲义，其他班级看不到。',
+        reused: '检测到本班已有演示讲义，直接复用并继续展示。',
+        ready: '演示讲义已入库，共 {count} 个切片。',
+        failed: '演示讲义未能入库，请检查资料处理状态。',
+      },
+      teacherDetail: {
+        title: '查看资料切片',
+        status: '正在打开资料详情页，核对原文切片与字符区间…',
+        done: '已打开讲义详情。',
+        description:
+          '资料详情展示讲义的切片与原文位置。学生看到检索结果或回答里的出处时，可以回到这里核对原文。',
+      },
+      teacherAgents: {
+        title: '配置演示助教',
+        status: '正在创建或复用演示技能，并将技能和讲义绑定到助教…',
+        configured: '助教已绑定演示技能与讲义，学生可使用它提问。',
+        description:
+          '教师创建课程助教，并为它绑定讲义和教学技能。讲义限定答疑可用的资料，技能规定答疑方式，学生可选择这个助教提问。',
+      },
+      teacherSkills: {
+        title: '查看教学技能',
+        status: '正在确认已绑定的教学技能…',
+        done: '已找到助教绑定的教学技能。',
+        skillMissing: '演示技能没有成功保存，请检查教师端技能配置。',
+        description:
+          '这里展示助教绑定的教学技能。例如问题提到「出处回溯」时，技能会引导助教先概括讲义要点，再说明依据。教师也可用技能规定先给解题提示。',
+      },
+      teacherTools: {
+        title: '查看 MCP 工具',
+        status: '正在读取示例 MCP 服务的工具清单…',
+        description:
+          'MCP 让助教在答疑时使用教师授权的外部工具。这里展示单位换算工具；配置到技能后，助教遇到需要换算的问题就可以调用它。',
+        noConnectedMcp: '当前班级没有已连接的 MCP 服务，跳过工具清单。',
+        mcpReady: '已从 MCP 服务读取 {count} 个工具。',
+      },
+      studentLogin: {
+        title: '切换到学生视角',
+        status: '正在切换到同一演示班的学生页面…',
+        done: '已切换到同班学生视角。',
+        description:
+          '现在切换到同一班的学生视角。刚才上传的讲义已经出现在学生的资料列表，上传和管理入口只对教师开放。',
+      },
+      studentQuiz: {
+        title: '完成讲义自测',
+        status: '正在生成单选和简答题并提交示例作答…',
+        description:
+          '学生可以围绕讲义生成自测并提交。单选题自动判分，简答题可对照参考答案自评，两类题都附有讲义出处。',
+        done: '已提交示例作答，可查看得分、参考答案与资料出处。',
+        noQuestions: '这份资料暂时无法生成自测题。',
+        noResult: '自测已生成，但提交结果未返回。',
+      },
+      studentSearch: {
+        title: '学生端混合检索',
+        status: '正在使用学生身份执行混合检索…',
+        description:
+          '学生用「班级隔离」检索本班资料。混合检索结合关键词和语义相似度，命中结果会给出资料标题、切片位置和原文片段。',
+        done: '已在检索结果中找到演示讲义，可查看资料出处。',
+        missingMaterial: '检索结果没有命中本次演示的讲义。',
+      },
+      studentAsk: {
+        title: '学生端流式提问',
+        status: '正在创建提问会话并发送问题，展示带出处的流式回答…',
+        description:
+          '学生向刚配置的课程助教提问。演示按问题选取样例讲义原文，逐段显示。可以追问「如何做自测？」或展开出处核对原文。',
+        noAgent: '学生账号无法访问刚配置的演示助教。',
+        noCitations: '回答没有返回正文或演示讲义出处。',
+        sessionUnavailable: '无法打开刚创建的演示提问会话。',
+        done: '流式回答已结束，可展开出处核对讲义。',
+      },
+      systemHealth: {
+        title: '系统服务体检',
+        status: '正在展示数据库、向量库与模型服务的示例状态…',
+        description:
+          '体检页分别显示数据库、向量库和模型服务状态。实际部署遇到资料加载、检索或答疑异常时，可以在这里查看哪项依赖异常。',
+        degraded: '服务体检发现依赖异常，请查看体检结果。',
+        done: '演示已完成，可继续查看样例或返回登录页。',
+      },
+    },
+  },
 } as const
