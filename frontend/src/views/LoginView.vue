@@ -16,11 +16,13 @@ import type { InputInstance } from 'element-plus'
 import { ApiError } from '@/api/client'
 import { copy } from '@/constants/copy'
 import { useAuthStore } from '@/stores/auth'
+import { useDemoStore } from '@/stores/demo'
 import { readDemoPasswords, type DemoRole } from '@/utils/demoPasswords'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const demo = useDemoStore()
 
 const email = ref('')
 const password = ref('')
@@ -83,6 +85,7 @@ async function loadDemoPasswords(event: Event): Promise<void> {
 }
 
 async function submit(): Promise<void> {
+  if (demo.active) return
   errorMessage.value = ''
   if (!validate()) return
 
@@ -98,6 +101,12 @@ async function submit(): Promise<void> {
   } finally {
     submitting.value = false
   }
+}
+
+function startFullDemo(): void {
+  if (submitting.value) return
+  errorMessage.value = ''
+  void demo.start()
 }
 </script>
 
@@ -165,6 +174,7 @@ async function submit(): Promise<void> {
             size="large"
             native-type="submit"
             :loading="submitting"
+            :disabled="demo.active"
           >
             {{ submitting ? copy.auth.submitting : copy.auth.submit }}
           </el-button>
@@ -195,6 +205,20 @@ async function submit(): Promise<void> {
               </span>
               <span class="cc-demo__action">{{ copy.auth.demo.fill }}</span>
             </button>
+          </div>
+
+          <div class="cc-demo__auto-wrap">
+            <el-button
+              class="cc-demo__auto-btn"
+              type="primary"
+              plain
+              :loading="demo.running"
+              :disabled="demo.active || submitting"
+              @click="startFullDemo"
+            >
+              {{ demo.running ? copy.demoTour.triggerRunning : copy.demoTour.triggerButton }}
+            </el-button>
+            <p class="cc-demo__hint">{{ copy.demoTour.triggerHint }}</p>
           </div>
         </div>
       </section>

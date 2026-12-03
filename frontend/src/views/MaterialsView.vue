@@ -7,7 +7,7 @@
  */
 
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
@@ -20,11 +20,13 @@ import {
 } from '@/api/materials'
 import { copy } from '@/constants/copy'
 import { useAuthStore } from '@/stores/auth'
+import { useDemoStore } from '@/stores/demo'
 import { formatDateTime } from '@/utils/datetime'
 
 type ViewState = 'loading' | 'ready' | 'error' | 'empty'
 
 const auth = useAuthStore()
+const demo = useDemoStore()
 const router = useRouter()
 
 const state = ref<ViewState>('loading')
@@ -124,6 +126,16 @@ async function download(material: Material): Promise<void> {
     ElMessage.error((error as ApiError).message || copy.error.unknown)
   }
 }
+
+watch(
+  () => demo.demoMaterialId,
+  (id) => {
+    if (id && demo.currentStep.id === 'teacher-upload') {
+      page.value = 1
+      void load()
+    }
+  },
+)
 
 onMounted(load)
 </script>
