@@ -18,6 +18,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -183,16 +184,28 @@ async def _record_failure(
 ) -> None:
     settings = get_settings()
     if attempt is None:
-        attempt = LoginAttempt(id=new_ulid(), email=email, ip=ip, fail_count=1, locked_until=None)
-        session.add(attempt)
-    else:
-        attempt.fail_count += 1
+        fresh = LoginAttempt(id=new_ulid(), email=email, ip=ip, fail_count=1, locked_until=None)
+        auth_repo.add_attempt(session, fresh)
+        try:
+            await session.commit()
+            return
+        except IntegrityError:
+            # 并发首次失败撞 uq_login_attempts_email_ip 时回滚并改走锁行累加
+            await session.rollback()
 
-    if attempt.fail_count >= settings.LOGIN_MAX_FAILS:
-        attempt.locked_until = _now() + timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
+    locked_attempt = await auth_repo.get_attempt(session, email, ip, for_update=True)
+    if locked_attempt is None:
+        return
+    locked_attempt.fail_count += 1
+    if locked_attempt.fail_count >= settings.LOGIN_MAX_FAILS:
+        locked_attempt.locked_until = _now() + timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
         logger.warning(
             "login_locked_now",
-            extra={"email_masked": _mask(email), "ip": ip, "fail_count": attempt.fail_count},
+            extra={
+                "email_masked": _mask(email),
+                "ip": ip,
+                "fail_count": locked_attempt.fail_count,
+            },
         )
     await session.commit()
 

@@ -86,6 +86,17 @@ async def create_class(session: AsyncSession, principal: Principal, name: str) -
     )
 
 
+async def _member_class_view(session: AsyncSession, room: ClassRoom, role: str) -> ClassView:
+    member_count = await classes_repo.count_members(session, room.id)
+    return ClassView(
+        id=room.id,
+        name=room.name,
+        role=role,
+        member_count=member_count,
+        join_code=room.join_code if role == "teacher" else None,
+    )
+
+
 async def join_class(session: AsyncSession, principal: Principal, join_code: str) -> ClassView:
     room = await classes_repo.get_class_by_join_code(session, join_code)
     if room is None:
@@ -95,24 +106,24 @@ async def join_class(session: AsyncSession, principal: Principal, join_code: str
     existing = await classes_repo.get_membership(session, room.id, principal.user_id)
     if existing is not None:
         # 幂等：已是成员时返回 200 与当前信息，不报 409（02 §6）
-        member_count = await classes_repo.count_members(session, room.id)
-        return ClassView(
-            id=room.id,
-            name=room.name,
-            role=existing.role,
-            member_count=member_count,
-            join_code=room.join_code if existing.role == "teacher" else None,
-        )
+        return await _member_class_view(session, room, existing.role)
 
-    session.add(
-        Membership(id=new_ulid(), class_id=room.id, user_id=principal.user_id, role="student")
+    classes_repo.add_membership(
+        session,
+        Membership(id=new_ulid(), class_id=room.id, user_id=principal.user_id, role="student"),
     )
-    await session.commit()
-    member_count = await classes_repo.count_members(session, room.id)
+    try:
+        await session.commit()
+    except IntegrityError:
+        # 唯一约束兜底：并发重复入班时回滚并读取既有成员，保证幂等 200（02 §6）
+        await session.rollback()
+        existing = await classes_repo.get_membership(session, room.id, principal.user_id)
+        if existing is None:
+            raise
+        return await _member_class_view(session, room, existing.role)
+
     logger.info("class_joined", extra={"class_id": room.id, "user_id": principal.user_id})
-    return ClassView(
-        id=room.id, name=room.name, role="student", member_count=member_count, join_code=None
-    )
+    return await _member_class_view(session, room, "student")
 
 
 async def list_members(
