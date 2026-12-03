@@ -46,10 +46,13 @@ async def delete_expired(session: AsyncSession, now: datetime | None = None) -> 
     return affected_rows(result)
 
 
-async def get_attempt(session: AsyncSession, email: str, ip: str) -> LoginAttempt | None:
-    result = await session.execute(
-        select(LoginAttempt).where(LoginAttempt.email == email, LoginAttempt.ip == ip)
-    )
+async def get_attempt(
+    session: AsyncSession, email: str, ip: str, *, for_update: bool = False
+) -> LoginAttempt | None:
+    statement = select(LoginAttempt).where(LoginAttempt.email == email, LoginAttempt.ip == ip)
+    if for_update:
+        statement = statement.with_for_update().execution_options(populate_existing=True)
+    result = await session.execute(statement)
     return result.scalar_one_or_none()
 
 
