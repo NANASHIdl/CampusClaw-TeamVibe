@@ -12,8 +12,10 @@ import asyncio
 import pytest
 from app.models import Membership
 from app.repositories import base
+from app.repositories import classes as classes_repo
 from httpx import AsyncClient
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.support import World, login
 
@@ -36,14 +38,27 @@ async def test_join_requires_auth_and_rejects_unknown_code(
 
 
 async def test_join_is_idempotent_under_sequential_and_concurrent_requests(
-    client: AsyncClient, world: World
+    client: AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CR-04：并发两次入班均返回 200，成员表唯一且计数不重复。"""
     await login(client, "student-a@campus.test")
 
-    responses = await asyncio.gather(
-        *(client.post(URL, json={"join_code": "BBBB2345"}) for _ in range(2))
-    )
+    get_membership = classes_repo.get_membership
+    first_lookup_complete = asyncio.Barrier(2)
+
+    async def synchronize_missing_membership(
+        session: AsyncSession, class_id: str, user_id: str
+    ) -> Membership | None:
+        membership = await get_membership(session, class_id, user_id)
+        if class_id == world.class_b and user_id == world.student_a and membership is None:
+            await first_lookup_complete.wait()
+        return membership
+
+    monkeypatch.setattr(classes_repo, "get_membership", synchronize_missing_membership)
+    async with asyncio.timeout(10):
+        responses = await asyncio.gather(
+            *(client.post(URL, json={"join_code": "BBBB2345"}) for _ in range(2))
+        )
     assert [response.status_code for response in responses] == [200, 200]
     for response in responses:
         data = response.json()["data"]

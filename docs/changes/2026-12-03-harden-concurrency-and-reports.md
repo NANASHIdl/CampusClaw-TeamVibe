@@ -32,6 +32,7 @@
   - `cd frontend && npm test && npm run typecheck && npm run lint && npm run format:check`
   - `bash scripts/layout-check.sh && bash scripts/docs-lint.sh && bash scripts/secret-scan.sh && sha256sum -c .gates.sha256`
 - 全量接口测试（含 `tests/api/classes/test_join.py`）与迁移检查由 GitHub Actions `check.yml` 在 PR 上执行。
+- 复审修正用 PostgreSQL 16 独立测试库验证。两次入班先同时读到无成员，再触发实际唯一约束，修正后仍均返回 200 且只写一行。登录失败上限设为 1 时，首次失败后正确口令也返回 429/1601。入班、登录和并发定向测试共 14 项通过，Ruff 与 mypy 检查通过。
 
 ## 回滚
 

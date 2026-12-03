@@ -103,23 +103,26 @@ async def join_class(session: AsyncSession, principal: Principal, join_code: str
         # 入班码错与班级不存在返回同一个 404，避免成为"班级枚举"工具
         raise ApiError(ErrorCode.NOT_FOUND)
 
-    existing = await classes_repo.get_membership(session, room.id, principal.user_id)
+    class_id = room.id
+    existing = await classes_repo.get_membership(session, class_id, principal.user_id)
     if existing is not None:
         # 幂等：已是成员时返回 200 与当前信息，不报 409（02 §6）
         return await _member_class_view(session, room, existing.role)
 
     classes_repo.add_membership(
         session,
-        Membership(id=new_ulid(), class_id=room.id, user_id=principal.user_id, role="student"),
+        Membership(id=new_ulid(), class_id=class_id, user_id=principal.user_id, role="student"),
     )
     try:
         await session.commit()
     except IntegrityError:
         # 唯一约束兜底：并发重复入班时回滚并读取既有成员，保证幂等 200（02 §6）
         await session.rollback()
-        existing = await classes_repo.get_membership(session, room.id, principal.user_id)
+        existing = await classes_repo.get_membership(session, class_id, principal.user_id)
         if existing is None:
             raise
+        # 回滚会使 ORM 属性失效，显式异步刷新后再组装返回值。
+        await session.refresh(room)
         return await _member_class_view(session, room, existing.role)
 
     logger.info("class_joined", extra={"class_id": room.id, "user_id": principal.user_id})

@@ -55,6 +55,7 @@ async def test_join_class_handles_concurrent_unique_conflict(
         add=lambda _obj: None,
         commit=AsyncMock(side_effect=IntegrityError("INSERT", {}, Exception("duplicate"))),
         rollback=AsyncMock(),
+        refresh=AsyncMock(),
     )
 
     view = await classroom_service.join_class(
@@ -64,6 +65,7 @@ async def test_join_class_handles_concurrent_unique_conflict(
     )
 
     assert session.rollback.await_count == 1
+    session.refresh.assert_awaited_once_with(room)
     assert get_membership.await_count == 2
     assert view.id == room.id
     assert view.role == "student"

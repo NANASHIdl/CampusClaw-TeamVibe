@@ -182,9 +182,9 @@ async def login(
 async def _record_failure(
     session: AsyncSession, attempt: LoginAttempt | None, email: str, ip: str
 ) -> None:
-    settings = get_settings()
     if attempt is None:
-        fresh = LoginAttempt(id=new_ulid(), email=email, ip=ip, fail_count=1, locked_until=None)
+        fresh = LoginAttempt(id=new_ulid(), email=email, ip=ip, fail_count=0, locked_until=None)
+        _increment_failure(fresh)
         auth_repo.add_attempt(session, fresh)
         try:
             await session.commit()
@@ -196,18 +196,23 @@ async def _record_failure(
     locked_attempt = await auth_repo.get_attempt(session, email, ip, for_update=True)
     if locked_attempt is None:
         return
-    locked_attempt.fail_count += 1
-    if locked_attempt.fail_count >= settings.LOGIN_MAX_FAILS:
-        locked_attempt.locked_until = _now() + timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
+    _increment_failure(locked_attempt)
+    await session.commit()
+
+
+def _increment_failure(attempt: LoginAttempt) -> None:
+    settings = get_settings()
+    attempt.fail_count += 1
+    if attempt.fail_count >= settings.LOGIN_MAX_FAILS:
+        attempt.locked_until = _now() + timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
         logger.warning(
             "login_locked_now",
             extra={
-                "email_masked": _mask(email),
-                "ip": ip,
-                "fail_count": locked_attempt.fail_count,
+                "email_masked": _mask(attempt.email),
+                "ip": attempt.ip,
+                "fail_count": attempt.fail_count,
             },
         )
-    await session.commit()
 
 
 async def logout(session: AsyncSession, token: str) -> None:
