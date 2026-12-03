@@ -129,11 +129,9 @@ services:
       context: .
       dockerfile: Dockerfile.web
       args:
-        # 登录页测试账号：本机演示默认打开；把 .env 里这行清空即为「只显示邮箱」，
-        # 口令也就不会被打进镜像（AGENTS.md §1.3）。
+        # 本机演示可在 .env 中设置 VITE_SHOW_DEMO_ACCOUNTS=true 显示测试账号区。
+        # 测试账号口令由浏览器从用户选择的本机文件读取，不进入构建参数。
         VITE_SHOW_DEMO_ACCOUNTS: ${VITE_SHOW_DEMO_ACCOUNTS:-}
-        VITE_DEMO_TEACHER_PASSWORD: ${SEED_TEACHER_PASSWORD:-}
-        VITE_DEMO_STUDENT_PASSWORD: ${SEED_STUDENT_PASSWORD:-}
     ports:
       - "${WEB_PORT:-8080}:80"
     depends_on:

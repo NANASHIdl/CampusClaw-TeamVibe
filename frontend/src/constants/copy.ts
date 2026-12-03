@@ -71,17 +71,13 @@ export const copy = {
     /** 不区分「用户不存在」与「口令错误」，与后端文案一致 */
     failed: '邮箱或口令不正确',
     locked: '尝试过于频繁，请稍后再试',
-    /**
-     * 测试账号区。邮箱是固定种子，写在文案里无所谓；
-     * **口令只有在构建时显式打开 `VITE_SHOW_DEMO_ACCOUNTS` 并且注入了
-     * `VITE_DEMO_*_PASSWORD` 才会出现**——默认构建（含正式部署）只显示邮箱，
-     * 避免口令随镜像扩散（AGENTS.md §1.3）。
-     */
+    /** 测试账号邮箱可显示，口令只在登录表单提交时发送。 */
     demo: {
       title: '测试账号',
-      hint: '点任意一行，邮箱与口令一并填入。',
-      hintNoPassword:
-        '点任意一行填入邮箱；口令见本机 .env 的 SEED_TEACHER_PASSWORD / SEED_STUDENT_PASSWORD。',
+      hint: '点击任意账号，一键填入邮箱和口令。',
+      firstUse: '首次点击测试账号时，请选择项目根目录的本机 .env。此页面即可一键填入邮箱和口令。',
+      passwordMissing: '所选文件没有此测试账号的有效口令，请选择项目根目录的 .env。',
+      fileUnreadable: '无法读取所选文件，请重新选择本机 .env。',
       fill: '一键填入',
       accounts: [
         { key: 'teacher', role: '教师 · 1 班', email: 'teacher@pku.edu.cn' },

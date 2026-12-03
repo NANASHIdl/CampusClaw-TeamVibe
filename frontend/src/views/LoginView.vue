@@ -5,10 +5,8 @@
  * 表单校验时机：失焦与提交时校验，不等输入过程就报红（01 §6）。
  * 这里不存任何令牌——登录成功由服务端下发 HttpOnly Cookie。
  *
- * 默认账号区只在开发/演示构建出现：`import.meta.env.DEV` 或显式打开
- * `VITE_SHOW_DEMO_ACCOUNTS`（compose 的本机演示构建打开）。
- * 口令来自构建期注入的 `VITE_DEMO_*_PASSWORD`；没有注入时只填邮箱，
- * 提示去 .env 取——正式部署不会把口令打进产物（AGENTS.md §1.3）。
+ * 默认账号区只在开发/演示构建出现。口令只在用户提交时经 HTTPS/同源请求发送，
+ * 不进入前端构建产物（AGENTS.md §1.3）。
  */
 
 import { ref } from 'vue'
@@ -18,6 +16,7 @@ import type { InputInstance } from 'element-plus'
 import { ApiError } from '@/api/client'
 import { copy } from '@/constants/copy'
 import { useAuthStore } from '@/stores/auth'
+import { readDemoPasswords, type DemoRole } from '@/utils/demoPasswords'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,16 +27,12 @@ const password = ref('')
 const submitting = ref(false)
 const errorMessage = ref('')
 const passwordInput = ref<InputInstance>()
+const envInput = ref<HTMLInputElement>()
+const demoPasswords = ref<Partial<Record<DemoRole, string>>>({})
+const readingEnv = ref(false)
+let selectedAccount: { email: string; key: DemoRole } | undefined
 
 const showDemoAccounts = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
-
-/** 构建期注入的测试口令；为空说明这个构建不该显示口令 */
-const DEMO_PASSWORDS: Record<string, string> = {
-  teacher: import.meta.env.VITE_DEMO_TEACHER_PASSWORD ?? '',
-  student: import.meta.env.VITE_DEMO_STUDENT_PASSWORD ?? '',
-}
-
-const hasDemoPasswords = Object.values(DEMO_PASSWORDS).some((item) => item !== '')
 
 const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
 
@@ -53,16 +48,38 @@ function validate(): boolean {
   return true
 }
 
-function fillDemoAccount(accountEmail: string, key: string): void {
-  email.value = accountEmail
-  const demoPassword = DEMO_PASSWORDS[key] ?? ''
-  if (demoPassword) {
-    password.value = demoPassword
-    errorMessage.value = ''
+function fillDemoAccount(account: { email: string; key: DemoRole }): void {
+  email.value = account.email
+  password.value = demoPasswords.value[account.key] ?? ''
+  errorMessage.value = ''
+  if (!password.value && envInput.value) {
+    selectedAccount = account
+    envInput.value.click()
     return
   }
-  errorMessage.value = ''
   passwordInput.value?.focus()
+}
+
+async function loadDemoPasswords(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  const account = selectedAccount
+  selectedAccount = undefined
+  if (!file || !account) return
+
+  readingEnv.value = true
+  try {
+    demoPasswords.value = readDemoPasswords(await file.text())
+    if (email.value !== account.email || password.value) return
+    password.value = demoPasswords.value[account.key] ?? ''
+    if (!password.value) errorMessage.value = copy.auth.demo.passwordMissing
+  } catch {
+    errorMessage.value = copy.auth.demo.fileUnreadable
+  } finally {
+    readingEnv.value = false
+    passwordInput.value?.focus()
+  }
 }
 
 async function submit(): Promise<void> {
@@ -156,22 +173,25 @@ async function submit(): Promise<void> {
         <div v-if="showDemoAccounts" class="cc-demo">
           <p class="cc-demo__title">{{ copy.auth.demo.title }}</p>
           <p class="cc-demo__hint">
-            {{ hasDemoPasswords ? copy.auth.demo.hint : copy.auth.demo.hintNoPassword }}
+            {{
+              demoPasswords.teacher && demoPasswords.student
+                ? copy.auth.demo.hint
+                : copy.auth.demo.firstUse
+            }}
           </p>
+          <input ref="envInput" class="cc-hidden" type="file" @change="loadDemoPasswords" />
           <div class="cc-demo__list">
             <button
               v-for="account in copy.auth.demo.accounts"
               :key="account.email"
               type="button"
               class="cc-demo__account"
-              @click="fillDemoAccount(account.email, account.key)"
+              :disabled="readingEnv || submitting"
+              @click="fillDemoAccount(account)"
             >
               <span class="cc-demo__role">{{ account.role }}</span>
               <span class="cc-demo__cred">
                 <span class="cc-demo__mail">{{ account.email }}</span>
-                <span v-if="hasDemoPasswords" class="cc-demo__pass">{{
-                  DEMO_PASSWORDS[account.key]
-                }}</span>
               </span>
               <span class="cc-demo__action">{{ copy.auth.demo.fill }}</span>
             </button>
