@@ -11,8 +11,10 @@ import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import { copy } from '@/constants/copy'
 import { useAuthStore } from '@/stores/auth'
+import { useDemoStore } from '@/stores/demo'
 
 const auth = useAuthStore()
+const demo = useDemoStore()
 const router = useRouter()
 
 const signedIn = computed(() => Boolean(auth.user))
@@ -65,5 +67,5 @@ async function handleSignOut(): Promise<void> {
       </div>
     </div>
   </header>
-  <RouterView />
+  <RouterView :key="demo.actionViewKey" />
 </template>
