@@ -6,8 +6,9 @@
  * 引用列表来自服务端 meta/done，不采信模型自报的出处（06 §6）。
  */
 
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { getActivePinia } from 'pinia'
 
 import { ApiError } from '@/api/client'
 import {
@@ -23,6 +24,7 @@ import {
 } from '@/api/assistant'
 import { streamAsk } from '@/api/sse'
 import { copy } from '@/constants/copy'
+import { useDemoStore } from '@/stores/demo'
 
 interface PendingMessage {
   content: string
@@ -46,6 +48,15 @@ const dialogVisible = ref(false)
 const chosenAgent = ref('')
 let selectionVersion = 0
 let streamController: AbortController | null = null
+let demoController: AbortController | null = null
+const demo = getActivePinia() ? useDemoStore() : null
+
+watch(
+  () => demo?.running,
+  (running) => {
+    if (!running) demoController?.abort()
+  },
+)
 
 const activeSession = computed(() => sessions.value.find((item) => item.id === activeId.value))
 const compactLength = computed(() => input.value.replace(/\s/g, '').length)
@@ -136,7 +147,7 @@ function finalizePending(id: string, truncated: boolean): void {
   pending.value = null
 }
 
-async function send(): Promise<void> {
+async function send(fromDemo = false): Promise<void> {
   if (!canSend.value) {
     if (compactLength.value < 2) errorText.value = copy.ask.tooShort
     else if (compactLength.value > 500) errorText.value = copy.ask.tooLong
@@ -148,6 +159,7 @@ async function send(): Promise<void> {
   streaming.value = true
   const controller = new AbortController()
   streamController = controller
+  if (fromDemo) demoController = controller
   const localUserId = `local-${Date.now()}`
   messages.value.push({
     id: localUserId,
@@ -162,6 +174,7 @@ async function send(): Promise<void> {
   pending.value = { content: '', citations: [], skillName: null, truncated: false, toolCalls: [] }
   let gotMeta = false
   let doneId = ''
+  let demoSucceeded = false
   try {
     for await (const event of streamAsk(activeId.value, question, controller.signal)) {
       if (event.event === 'meta') {
@@ -179,6 +192,13 @@ async function send(): Promise<void> {
       } else if (event.event === 'done') {
         const data = event.data as { message_id?: string; truncated?: boolean }
         doneId = String(data.message_id ?? '')
+        demoSucceeded = Boolean(
+          doneId &&
+            pending.value.content.trim() &&
+            pending.value.citations.some(
+              (citation) => citation.material_id === demo?.demoMaterialId,
+            ),
+        )
         finalizePending(doneId, data.truncated === true)
         await loadSessions()
         break
@@ -191,7 +211,10 @@ async function send(): Promise<void> {
       }
     }
   } catch (error) {
-    if (controller.signal.aborted) return
+    if (controller.signal.aborted) {
+      pending.value = null
+      return
+    }
     errorText.value = (error as ApiError).message
     if (!gotMeta) {
       messages.value = messages.value.filter((item) => item.id !== localUserId)
@@ -201,22 +224,52 @@ async function send(): Promise<void> {
     }
   } finally {
     streamController = null
+    demoController = null
     streaming.value = false
+    if (fromDemo && !controller.signal.aborted) {
+      const message = demoSucceeded
+        ? copy.demoTour.steps.studentAsk.done
+        : errorText.value ||
+          (doneId ? copy.demoTour.steps.studentAsk.noCitations : copy.ask.streamError)
+      demo?.completeAction('student-ask', demoSucceeded, message)
+    }
   }
 }
 
 onMounted(async () => {
+  const targetSessionId = demo?.pendingAskSessionId ?? ''
+  const targetQuestion = demo?.pendingAskQuestion ?? ''
+  if (demo) {
+    demo.pendingAskSessionId = ''
+    demo.pendingAskQuestion = ''
+  }
+
   loading.value = true
   try {
     agents.value = await listAgents()
     await loadSessions()
-    if (sessions.value.length > 0) {
+    if (targetSessionId && sessions.value.some((item) => item.id === targetSessionId)) {
+      await selectSession(targetSessionId)
+    } else if (sessions.value.length > 0) {
       await selectSession(sessions.value[0].id)
     }
   } catch (error) {
     errorText.value = (error as ApiError).message
   } finally {
     loading.value = false
+  }
+
+  if (targetQuestion && demo?.running) {
+    if (activeId.value === targetSessionId && !errorText.value) {
+      input.value = targetQuestion
+      await send(true)
+    } else {
+      demo.completeAction(
+        'student-ask',
+        false,
+        errorText.value || copy.demoTour.steps.studentAsk.sessionUnavailable,
+      )
+    }
   }
 })
 onBeforeUnmount(() => {
@@ -339,11 +392,11 @@ onBeforeUnmount(() => {
               :rows="3"
               :placeholder="copy.ask.placeholder"
               :disabled="streaming || activeSession?.closed_at != null"
-              @keydown.enter.exact.prevent="send"
+              @keydown.enter.exact.prevent="send()"
             />
             <div class="cc-ask__composer-bar">
               <span class="cc-ask__count">{{ compactLength }} / 500</span>
-              <el-button type="primary" :loading="streaming" :disabled="!canSend" @click="send">
+              <el-button type="primary" :loading="streaming" :disabled="!canSend" @click="send()">
                 {{ streaming ? copy.ask.sending : copy.ask.send }}
               </el-button>
             </div>

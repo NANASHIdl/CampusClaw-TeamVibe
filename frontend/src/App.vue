@@ -9,6 +9,7 @@
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import DemoBanner from '@/components/DemoBanner.vue'
 import { copy } from '@/constants/copy'
 import { useAuthStore } from '@/stores/auth'
 import { useDemoStore } from '@/stores/demo'
@@ -27,12 +28,17 @@ const roleLabel = computed(() =>
 )
 
 async function handleSignOut(): Promise<void> {
+  if (demo.active) {
+    await demo.exit()
+    return
+  }
   await auth.signOut()
   await router.push({ name: 'login' })
 }
 </script>
 
 <template>
+  <DemoBanner />
   <header v-if="signedIn" class="cc-header">
     <div class="cc-header__inner">
       <RouterLink class="cc-header__brand" to="/materials">
