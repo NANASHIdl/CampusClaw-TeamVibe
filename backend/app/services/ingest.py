@@ -61,10 +61,11 @@ async def process_material(material_id: str, class_id: str) -> None:
 
     async with session_scope() as session:
         material = await materials_repo.get_in_class(session, material_id, class_id)
-        if material is None or material.status == "ready":
+        if material is None or material.status in {"ready", "processing"}:
+            return
+        if not await materials_repo.claim_processing(session, material_id, class_id):
             return
         stored_filename = material.stored_filename
-        await materials_repo.set_status(session, material_id, class_id, "processing")
         await session.commit()
 
     path = Path(storage_dir(class_id)) / stored_filename
