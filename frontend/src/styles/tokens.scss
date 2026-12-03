@@ -416,7 +416,6 @@ body {
   margin-top: var(--cc-space-1);
 }
 
-/* 测试账号区：口令仅在显式注入时才渲染，样式本身不区分有无 */
 .cc-demo__cred {
   display: flex;
   flex-direction: column;
@@ -424,12 +423,6 @@ body {
   min-width: 0;
 }
 
-.cc-demo__pass {
-  font-size: var(--cc-font-body);
-  color: var(--cc-ink-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  overflow-wrap: anywhere;
-}
 .cc-demo {
   display: flex;
   flex-direction: column;
