@@ -10,6 +10,8 @@ import { ref } from 'vue'
 
 import { fetchMe, login as loginApi, logout as logoutApi, type SessionUser } from '@/api/auth'
 
+import { endPresentation, presentationActive, setPresentationRole } from '@/api/presentation'
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<SessionUser | null>(null)
   const loaded = ref(false)
@@ -31,7 +33,23 @@ export const useAuthStore = defineStore('auth', () => {
     loaded.value = true
   }
 
+  function showPresentationRole(role: SessionUser['role']): void {
+    user.value = setPresentationRole(role)
+    loaded.value = true
+  }
+
+  function leavePresentation(): void {
+    if (!presentationActive()) return
+    endPresentation()
+    user.value = null
+    loaded.value = true
+  }
+
   async function signOut(): Promise<void> {
+    if (presentationActive()) {
+      leavePresentation()
+      return
+    }
     try {
       await logoutApi()
     } finally {
@@ -40,5 +58,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, loaded, load, signIn, signOut }
+  return { user, loaded, load, signIn, signOut, showPresentationRole, leavePresentation }
 })

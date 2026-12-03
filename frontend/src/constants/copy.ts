@@ -175,6 +175,8 @@ export const copy = {
   ask: {
     title: '提问助手',
     description: '先检索本班绑定资料，再流式作答；出处编号可点开核对原文。',
+    presentationExcerpt: '演示讲义中与这个问题相关的内容：',
+    presentationHint: '演示支持班级隔离、原文出处、自测和教学工具等讲义主题。',
     sessions: '会话',
     newSession: '新会话',
     newSessionTitle: '选择智能体',

@@ -8,6 +8,7 @@
 import { copy } from '@/constants/copy'
 
 import { ApiError, http, request, type Envelope } from './client'
+import { presentationActive } from './presentation'
 
 export type MaterialStatus = 'pending' | 'processing' | 'ready' | 'failed'
 
@@ -99,6 +100,20 @@ export function materialFileUrl(id: string): string {
  * 后端 4xx 的响应体也是 JSON（bytes 流里没有信封），所以先按 Blob 收，再解一次。
  */
 export async function downloadMaterialFile(id: string, filename: string): Promise<void> {
+  const blob = presentationActive()
+    ? await request<Blob>({ url: '/materials/' + id + '/file' })
+    : await fetchMaterialFile(id)
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
+async function fetchMaterialFile(id: string): Promise<Blob> {
   const response = await http.get<Blob>(`/materials/${id}/file`, {
     responseType: 'blob',
     validateStatus: () => true,
@@ -120,12 +135,5 @@ export async function downloadMaterialFile(id: string, filename: string): Promis
     throw new ApiError(code, message, requestId)
   }
 
-  const url = URL.createObjectURL(response.data)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
+  return response.data
 }
