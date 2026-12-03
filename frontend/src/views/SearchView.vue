@@ -6,12 +6,14 @@
  * `class_id` 不在这里出现——班级由服务端会话决定。
  */
 
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { getActivePinia } from 'pinia'
 
 import { ApiError } from '@/api/client'
 import { search, type SearchMode, type SearchResult } from '@/api/search'
 import { copy } from '@/constants/copy'
+import { useDemoStore } from '@/stores/demo'
 
 type ViewState = 'idle' | 'loading' | 'ready' | 'empty' | 'error'
 
@@ -40,7 +42,7 @@ function useExample(example: string): void {
   void submit()
 }
 
-async function submit(): Promise<void> {
+async function submit(demo?: ReturnType<typeof useDemoStore>): Promise<void> {
   errorMessage.value = ''
   if (query.value.trim().length < 2) {
     errorMessage.value = copy.search.tooShort
@@ -53,9 +55,20 @@ async function submit(): Promise<void> {
     const payload = await search(query.value.trim(), mode.value)
     result.value = payload
     state.value = payload.hits.length > 0 ? 'ready' : 'empty'
+    if (demo) {
+      const found = payload.hits.some((hit) => hit.material_id === demo.demoMaterialId)
+      demo.completeAction(
+        'student-search',
+        found,
+        found
+          ? copy.demoTour.steps.studentSearch.done
+          : copy.demoTour.steps.studentSearch.missingMaterial,
+      )
+    }
   } catch (error) {
     errorMessage.value = (error as ApiError).message || copy.viewState.errorTitle
     state.value = 'error'
+    demo?.completeAction('student-search', false, errorMessage.value)
   }
 }
 
@@ -67,6 +80,16 @@ function retryWithNewKeyword(): void {
 function goToMaterials(): void {
   void router.push({ name: 'materials' })
 }
+
+onMounted(() => {
+  if (!getActivePinia()) return
+  const demo = useDemoStore()
+  if (demo.pendingSearchQuery) {
+    query.value = demo.pendingSearchQuery
+    demo.pendingSearchQuery = ''
+    void submit(demo)
+  }
+})
 </script>
 
 <template>
@@ -79,7 +102,7 @@ function goToMaterials(): void {
     </div>
 
     <section class="cc-card cc-search-panel">
-      <form class="cc-search" @submit.prevent="submit">
+      <form class="cc-search" @submit.prevent="submit()">
         <el-input
           v-model="query"
           class="cc-search__input"
