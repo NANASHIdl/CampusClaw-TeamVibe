@@ -114,6 +114,21 @@ async def list_by_status(
     return [(str(row[0]), str(row[1])) for row in result.all()]
 
 
+async def claim_processing(session: AsyncSession, material_id: str, class_id: str) -> bool:
+    """仅当资料处于 pending/failed 时原子切到 processing，防并发重复入库（02 §6）。"""
+    result = await session.execute(
+        update(Material)
+        .where(
+            Material.id == material_id,
+            Material.class_id == class_id,
+            Material.deleted_at.is_(None),
+            Material.status.in_(("pending", "failed")),
+        )
+        .values(status="processing")
+    )
+    return affected_rows(result) == 1
+
+
 async def set_status(
     session: AsyncSession,
     material_id: str,

@@ -9,6 +9,7 @@ import base64
 import json
 
 import pytest
+from app.core.config import get_settings
 from app.core.security import issue_bearer_token
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import DBAPIError
@@ -121,6 +122,24 @@ async def test_login_wrong_password_still_401(client: AsyncClient, world: World)
     )
     assert response.status_code == 401
     assert response.json()["message"] == "邮箱或口令不正确"
+
+
+async def test_login_locks_at_first_failure_when_configured(
+    client: AsyncClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ID-04：阈值为 1 时，首次失败就锁定（03 §10）。"""
+    monkeypatch.setattr(get_settings(), "LOGIN_MAX_FAILS", 1)
+    url = "/api/v1/auth/login"
+    email = "student-a@campus.test"
+
+    first = await client.post(url, json={"email": email, "password": "WrongPass!123"})
+    assert first.status_code == 401
+    assert first.json()["code"] == 1101
+
+    blocked = await client.post(url, json={"email": email, "password": TEST_PASSWORD})
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == 1601
+    assert "cc_session" not in blocked.cookies
 
 
 async def test_browser_login_uses_cookie(client: AsyncClient, world: World) -> None:
