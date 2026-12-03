@@ -73,5 +73,5 @@ async function handleSignOut(): Promise<void> {
       </div>
     </div>
   </header>
-  <RouterView />
+  <RouterView :key="demo.actionViewKey" />
 </template>

@@ -9,6 +9,34 @@ import type { MaterialDetail } from './materials'
 import type { McpServer, McpTool } from './mcp'
 import type { QuizAttempt } from './quiz'
 
+export const PRESENTATION_GUIDE_FILENAME = 'campusclaw-demo-guide.md'
+export const PRESENTATION_GUIDE_TITLE = 'CampusClaw 演示讲义'
+export const PRESENTATION_GUIDE_CONTENT = `# CampusClaw 课程知识库演示讲义
+
+## 1. 班级隔离机制
+CampusClaw 按班级隔离课程资料与提问会话。所有资料查询均在服务端绑定当前会话所属班级，跨班访问与资源不存在返回完全一致的 404。
+
+## 2. 切片与出处回溯
+教师上传讲义后，系统会自动切分为带字符区间的切片并写入向量库。学生在检索或提问时，每条回答都会附带资料标题与切片序号，点击即可核对原文出处。
+
+## 3. 随堂自测与智能体
+学生可在资料详情页生成随堂自测题；教师可配置智能体、教学技能与 MCP 工具，辅助课堂答疑。
+`
+
+const quizExcerpts = [
+  'CampusClaw 按班级隔离课程资料与提问会话。',
+  '每条回答都会附带资料标题与切片序号',
+]
+
+function quizSources(material: MaterialDetail | undefined) {
+  if (material?.original_filename !== PRESENTATION_GUIDE_FILENAME) return
+  const [isolation, citation] = quizExcerpts.map((excerpt) => {
+    const chunk = material.chunks.find((item) => item.content.includes(excerpt))
+    return chunk && { chunk_index: chunk.chunk_index, excerpt }
+  })
+  if (isolation && citation) return [isolation, citation] as const
+}
+
 const classId = 'presentation-class'
 const tools: McpTool[] = [
   { name: 'unit_convert', description: '换算常用单位', input_schema: { type: 'object' } },
@@ -82,7 +110,7 @@ export async function presentationRequest(config: AxiosRequestConfig): Promise<u
         const content = await file.text()
         const item: MaterialDetail = {
           id: 'presentation-material-' + crypto.randomUUID(),
-          title: 'CampusClaw 演示讲义',
+          title: file.name,
           original_filename: file.name,
           mime: file.type,
           size_bytes: file.size,
@@ -100,6 +128,7 @@ export async function presentationRequest(config: AxiosRequestConfig): Promise<u
             },
           ],
         }
+        if (quizSources(item)) item.title = PRESENTATION_GUIDE_TITLE
         state.materials.set(item.id, item)
         items.push(item)
       }
@@ -172,7 +201,7 @@ export async function presentationRequest(config: AxiosRequestConfig): Promise<u
 
   if (path === '/quiz-attempts' && method === 'post') {
     const { material_id } = config.data as { material_id: string }
-    if (!state.materials.has(material_id)) return
+    if (!quizSources(state.materials.get(material_id))) return
     const attempt: QuizAttempt = {
       id: 'presentation-quiz-' + (state.quizzes.size + 1),
       material_id,
@@ -196,7 +225,12 @@ export async function presentationRequest(config: AxiosRequestConfig): Promise<u
     if (attempt && method === 'get' && !quizMatch[2]) return attempt
     if (attempt && method === 'put' && quizMatch[2]) {
       const { answers } = config.data as { answers: string[] }
-      if (answers.length !== attempt.questions.length || answers.some((answer) => !answer.trim()))
+      const sources = quizSources(state.materials.get(attempt.material_id))
+      if (
+        !sources ||
+        answers.length !== attempt.questions.length ||
+        answers.some((answer) => !answer.trim())
+      )
         return
       const correct = answers[0].trim() === '班级'
       attempt.result ??= {
@@ -207,13 +241,13 @@ export async function presentationRequest(config: AxiosRequestConfig): Promise<u
             answer: answers[0],
             reference: '班级',
             correct,
-            source: { chunk_index: 0, excerpt: 'CampusClaw 按班级隔离课程资料与提问会话。' },
+            source: sources[0],
           },
           {
             answer: answers[1],
             reference: '根据资料标题与切片序号核对原文。',
             correct: null,
-            source: { chunk_index: 0, excerpt: '每条回答都会附带资料标题与切片序号。' },
+            source: sources[1],
           },
         ],
       }

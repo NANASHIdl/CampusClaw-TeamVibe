@@ -1,14 +1,12 @@
-/**
- * Guided walkthrough using temporary browser data and simulated roles.
- */
-
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 
 import { createAgent, createSession, createSkill, listAgents, listSkills } from '@/api/assistant'
 import { getHealth } from '@/api/health'
 import { listMcpServers, listMcpTools } from '@/api/mcp'
 import { getMaterial, listMaterials, uploadMaterials } from '@/api/materials'
+import * as presentation from '@/api/presentation'
 import { createQuiz, submitQuiz } from '@/api/quiz'
 import { copy } from '@/constants/copy'
 import { router } from '@/router'
@@ -23,19 +21,6 @@ export interface DemoStepMeta {
   description: string
   status: string
 }
-
-const DEMO_FILENAME = 'campusclaw-demo-guide.md'
-const DEMO_CONTENT = `# CampusClaw 课程知识库演示讲义
-
-## 1. 班级隔离机制
-CampusClaw 按班级隔离课程资料与提问会话。所有资料查询均在服务端绑定当前会话所属班级，跨班访问与资源不存在返回完全一致的 404。
-
-## 2. 切片与出处回溯
-教师上传讲义后，系统会自动切分为带字符区间的切片并写入向量库。学生在检索或提问时，每条回答都会附带资料标题与切片序号，点击即可核对原文出处。
-
-## 3. 随堂自测与智能体
-学生可在资料详情页生成随堂自测题；教师可配置智能体、教学技能与 MCP 工具，辅助课堂答疑。
-`
 
 const DEMO_SKILL_NAME = 'CampusClaw 演示引导'
 const DEMO_SKILL_BODY =
@@ -79,6 +64,7 @@ export const useDemoStore = defineStore('demo', () => {
   const statusText = ref('')
   const warningText = ref('')
   const canAdvance = ref(false)
+  const actionViewKey = ref(0)
 
   const demoMaterialId = ref('')
   const demoQuizId = ref('')
@@ -123,7 +109,12 @@ export const useDemoStore = defineStore('demo', () => {
     )
     try {
       const failure = await router.push(route)
-      if (failure) throw new Error(copy.demoTour.navigationFailed)
+      if (isNavigationFailure(failure, NavigationFailureType.duplicated)) {
+        // 目标页已打开时，让页面重新挂载以消费刚设置的演示操作。
+        actionViewKey.value++
+      } else if (failure) {
+        throw new Error(copy.demoTour.navigationFailed)
+      }
       await completed
       if (actionError) throw actionError
     } finally {
@@ -177,7 +168,10 @@ export const useDemoStore = defineStore('demo', () => {
       const listing = await listMaterials({ page, page_size: 50 })
       if (token !== runToken) return ''
       const material = listing.items.find(
-        (item) => item.original_filename === DEMO_FILENAME && item.status !== 'failed',
+        (item) =>
+          item.original_filename === presentation.PRESENTATION_GUIDE_FILENAME &&
+          item.title === presentation.PRESENTATION_GUIDE_TITLE &&
+          item.status !== 'failed',
       )
       if (material?.status === 'ready') {
         statusText.value = copy.demoTour.steps.teacherUpload.reused
@@ -191,7 +185,11 @@ export const useDemoStore = defineStore('demo', () => {
       page++
     }
     if (!materialId) {
-      const file = new File([DEMO_CONTENT], DEMO_FILENAME, { type: 'text/markdown' })
+      const file = new File(
+        [presentation.PRESENTATION_GUIDE_CONTENT],
+        presentation.PRESENTATION_GUIDE_FILENAME,
+        { type: 'text/markdown' },
+      )
       const uploaded = await uploadMaterials([file])
       materialId = uploaded.items[0]?.id
     }
@@ -426,6 +424,7 @@ export const useDemoStore = defineStore('demo', () => {
     statusText,
     warningText,
     canAdvance,
+    actionViewKey,
     demoMaterialId,
     demoQuizId,
     pendingSearchQuery,

@@ -2,19 +2,25 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { createAgent, createSession, readSession } from '../assistant'
 import { getMaterial, uploadMaterials } from '../materials'
-import { endPresentation, setPresentationRole } from '../presentation'
+import {
+  endPresentation,
+  PRESENTATION_GUIDE_CONTENT as sample,
+  PRESENTATION_GUIDE_FILENAME as guideFilename,
+  setPresentationRole,
+} from '../presentation'
 import { streamAsk } from '../sse'
 import { createQuiz, readQuiz, submitQuiz } from '../quiz'
 import { getHealth } from '../health'
 import { listMcpServers } from '../mcp'
 
-const sample =
-  'CampusClaw 按班级隔离课程资料与提问会话。学生在检索或提问时，每条回答都会附带资料标题与切片序号，点击即可核对原文出处。学生可在资料详情页生成随堂自测题。'
+async function uploadSample(filename: string, content: string) {
+  const file = new File([content], filename, { type: 'text/markdown' })
+  Object.defineProperty(file, 'text', { value: async () => content })
+  return (await uploadMaterials([file])).items[0]
+}
+
 const materials = async () => {
-  const file = new File([sample], 'demo.md', { type: 'text/markdown' })
-  Object.defineProperty(file, 'text', { value: async () => sample })
-  const upload = await uploadMaterials([file])
-  const material = upload.items[0]
+  const material = await uploadSample(guideFilename, sample)
   const agent = await createAgent({
     name: '演示助教',
     prompt: '',
@@ -108,6 +114,26 @@ it('PFX-04 答案数量错误时保持未提交状态', async () => {
   const attempt = await createQuiz(material.id, { choice: 1, blank: 0, short: 1 })
   await expect(submitQuiz(attempt.id, ['班级'])).rejects.toMatchObject({ code: 1301 })
   expect((await readQuiz(attempt.id)).result).toBeNull()
+})
+
+it('PFX-03 / PFX-04 仅对附有自测出处的样例讲义提供预设题', async () => {
+  const other = await uploadSample('physics.md', '滑动摩擦力的方向与相对运动方向相反。')
+  const sameName = await uploadSample(guideFilename, '同名文件没有样例自测的出处。')
+  const guide = await uploadSample(guideFilename, sample)
+  setPresentationRole('student')
+  const counts = { choice: 1, blank: 0, short: 1 }
+
+  for (const material of [other, sameName]) {
+    await expect(createQuiz(material.id, counts)).rejects.toMatchObject({ code: 1301 })
+  }
+  expect(other.title).toBe('physics.md')
+
+  const attempt = await createQuiz(guide.id, counts)
+  const submitted = await submitQuiz(attempt.id, ['班级', '按标题和切片核对原文'])
+  expect(submitted.material_id).toBe(guide.id)
+  const excerpts = submitted.result?.marks.map((mark) => mark.source.excerpt)
+  expect(excerpts).toHaveLength(2)
+  for (const excerpt of excerpts ?? []) expect(sample).toContain(excerpt)
 })
 
 it('PFX-05 无需真实服务即可读取样例体检状态', async () => {
