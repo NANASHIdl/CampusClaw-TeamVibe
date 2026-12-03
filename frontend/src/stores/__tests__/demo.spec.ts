@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const {
   showPresentationRoleMock,
@@ -177,9 +178,18 @@ describe('useDemoStore', () => {
     }
   }
 
-  it('PST-01 / PUI-01 手动推进教师配置、工具清单和学生自测', async () => {
+  it('PST-01 / PUI-01 手动演示在提前进入检索页或提问页后仍能完成', async () => {
     listMcpServersMock.mockResolvedValue([{ id: 'tools-1', connected: true }])
     listMcpToolsMock.mockResolvedValue([{ name: 'unit_convert' }])
+    const route = { path: '/search', component: {} }
+    const router = createRouter({ history: createMemoryHistory(), routes: [route] })
+    await router.push('/search')
+    const duplicate = await router.push('/search')
+    const push = pushMock.getMockImplementation()
+    pushMock.mockImplementation(async (target) => {
+      await push?.(target)
+      if (target.name === 'search' || target.name === 'ask') return duplicate
+    })
     const store = useDemoStore()
     const run = store.start()
     await advanceSteps(store, 4)
@@ -205,18 +215,12 @@ describe('useDemoStore', () => {
 
     expect(showPresentationRoleMock.mock.calls).toEqual([['teacher'], ['student']])
 
-    const routes = [
-      ...replaceMock.mock.calls.map((c) => c[0].name),
-      ...pushMock.mock.calls.map((c) => c[0].name),
-    ]
-    expect(routes).toContain('materials')
-    expect(routes).toContain('material-detail')
-    expect(routes).toContain('agents')
-    expect(routes).toContain('skills')
-    expect(routes).toContain('mcp')
-    expect(routes).toContain('search')
-    expect(routes).toContain('ask')
-    expect(routes).toContain('health')
+    const routes = [...replaceMock.mock.calls, ...pushMock.mock.calls].map(
+      ([target]) => target.name,
+    )
+    expect(routes).toEqual(expect.arrayContaining(['materials', 'material-detail', 'agents']))
+    expect(routes).toEqual(expect.arrayContaining(['skills', 'mcp', 'search', 'ask', 'health']))
+    expect(store.actionViewKey).toBe(2)
 
     expect(store.pendingSearchQuery).toBe('班级隔离')
     expect(store.pendingAskSessionId).toBe('sess-1')
