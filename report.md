@@ -4,7 +4,7 @@
 | --- | --- |
 | 仓库与验收版本 | [NANASHIdl/CampusClaw-TeamVibe](https://github.com/NANASHIdl/CampusClaw-TeamVibe)，主干提交 [`7434287`](https://github.com/NANASHIdl/CampusClaw-TeamVibe/commit/743428705ea79b16f0fd6b061069bba67efb8f77) |
 | 演示视频下载地址 |https://disk.pku.edu.cn/link/AA6E4C934935D94342A172C42515C36704 文件名：CampusClaw-验证与功能演示-三分钟内中文字幕.mp4 有效期限：2027-01-07 12:32 提取码：l2XN|
-| 孔文俊 · `NANASHIdl` | 流式答疑、技能与 MCP，负责 `backend/app/services/assistant/`、`mcp-server/` 及并发修订 `4877ab8`。 |
+| 孔文骏 · `NANASHIdl` | 流式答疑、技能与 MCP，负责 `backend/app/services/assistant/`、`mcp-server/` 及并发修订 `4877ab8`。 |
 | 刘锦涛 · `swimmingln7` | 讲义自测出题与判分 `191efd3`、资料详情接入 `e64eb13`，以及筛选、分页与助手的评审修订。 |
 | 倪光辉 · `KNmuku` | 作答进度 `c18c1b1`、结果筛选 `1ba4848`、切片分页 `27b45a5`，承担独立验收和交付录屏。 |
 | Harness 与支撑记录 | OpenAI Codex，仓库规则 `AGENTS.md`、`.cursor/rules/`，验收与复盘记录 `reports/`。报告编制日 2026-12-08。 |
