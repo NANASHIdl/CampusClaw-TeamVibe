@@ -18,7 +18,18 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 ## 2. AI 写了什么
 
-代码与规约由 AI 生成，组员负责评审和验收。除此之外还利用codex编写规则与按场景流程（如审查流程）（[`AGENTS.md`](AGENTS.md)、[`skills/review-change/SKILL.md`](skills/review-change/SKILL.md)），补充接口用例和评测（[`backend/tests/api/`](backend/tests/api/)、[`docs/eval/2026-12-01-answer-v1.md`](docs/eval/2026-12-01-answer-v1.md)），整理评审和风险记录（[`reports/review-01.md`](reports/review-01.md)、[`reports/risk-concurrency.md`](reports/risk-concurrency.md)），编排本机验证和 CI（[`Makefile`](Makefile)、[`.github/workflows/check.yml`](.github/workflows/check.yml)、[`scripts/verify_lesson34.py`](scripts/verify_lesson34.py)），并编写启动说明与检索压测（[`README.md`](README.md)、[`reports/bench-search.py`](reports/bench-search.py)）。接口入口、业务逻辑、数据库、公共函数、错误处理、安全和性能的逐项核查问题、方法、判据与结果见 [七类核查清单](reports/qa-checklist.md)。
+本组的代码、规约与项目文档初稿由 AI 生成，组员负责评审、定稿和验收。
+
+- **规则与审查流程**记录了班级隔离、密钥管理、代码分层、命名和提交约定，并把规约覆盖、授权、迁移和门禁检查写成可逐项执行的审查流程。[AGENTS.md](AGENTS.md) · [.cursor/rules/backend.mdc](.cursor/rules/backend.mdc) · [.cursor/rules/security.mdc](.cursor/rules/security.mdc) · [.cursor/rules/review.mdc](.cursor/rules/review.mdc) · [skills/review-change/SKILL.md](skills/review-change/SKILL.md)
+- **接口用例与问答评测**覆盖非法参数 400、未登录 401、跨班资料 404，以及同一练习重复提交时同答返回 200、异答返回 409。问答评测用确定性模型替身检查出处、无依据和跨班等场景，归档结果为 20/20 通过。[backend/tests/api/](backend/tests/api/) · [backend/tests/api/quiz_attempts/test_post.py](backend/tests/api/quiz_attempts/test_post.py) · [scripts/verify_lesson34.py](scripts/verify_lesson34.py) · [backend/tests/eval/cases.jsonl](backend/tests/eval/cases.jsonl) · [docs/eval/2026-12-01-answer-v1.md](docs/eval/2026-12-01-answer-v1.md)
+- **评审记录初稿**整理了讲义自测、作答进度、结果筛选、切片分页、助手与 MCP 拆分和 SSE 收尾的核查对象、判据与复验结果，组员复核后定稿。[reports/review-01.md](reports/review-01.md) · [review-02.md](reports/review-02.md) · [review-03.md](reports/review-03.md) · [review-04.md](reports/review-04.md) · [review-05.md](reports/review-05.md) · [review-06.md](reports/review-06.md)
+- **高风险三查记录**写明并发重复入班、唯一键冲突回滚、跨班访问与私有练习的核查方法、通过判据和实测结果。[reports/risk-concurrency.md](reports/risk-concurrency.md) · [reports/risk-transaction.md](reports/risk-transaction.md) · [reports/risk-authz.md](reports/risk-authz.md)
+- **压测脚本与报告**记录本机关键词检索在 20 并发、1,000 次请求下的结果，P95 为 **223.69 ms**、成功吞吐为 **162.14 次/秒**、失败 **0 次**。附档记录了 10,006 条切片下关键词候选和切片分页的执行计划。[reports/bench-search.py](reports/bench-search.py) · [reports/bench.md](reports/bench.md) · [reports/keyword-plan.sql](reports/keyword-plan.sql)
+- **验证命令与 CI**通过 `make check` 编排前后端测试、静态检查、迁移和密钥扫描，通过 `make check-docs` 单独检查规约和文档。GitHub Actions 对 PR 执行门禁并审计生产依赖，本机脚本经 Web 入口核验接口与向量库降级行为。[Makefile](Makefile) · [.github/workflows/check.yml](.github/workflows/check.yml) · [scripts/verify_lesson34.py](scripts/verify_lesson34.py) · [reports/verification.md](reports/verification.md)
+- **启动说明**记录环境配置、Docker Compose 启动、健康检查和本地验证命令。[README.md](README.md)
+- **使用的 Harness**为 OpenAI Codex。
+
+接口入口、业务逻辑、数据库、公共函数、错误处理、安全和性能的逐项核查问题、方法、判据与结果见 [七类核查清单](reports/qa-checklist.md)。
 
 ## 3. 审核记录
 
