@@ -52,14 +52,14 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 ## 5. 门禁与演示
 
-### 5.1 CI 门禁与“先红后绿”记录
+### CI 门禁与“先红后绿”记录
 
 - **分支与门禁策略**：`main` 分支已启用分支保护；GitHub Actions 对每个 PR 自动执行 `make check`，并单独运行生产依赖安全审计。
 - **先红后绿实证（PR #1）**：
   - **拦截（红）**：首轮依赖审计检出 `dnspython` 漏洞，退出码为 `1`（[失败跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46564265571)）。
   - **修复与合入（绿）**：锁定 `dnspython==2.9.2` 后复跑通过（[通过跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46565117726)），经组员批准合入（[批准记录](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/1#pullrequestreview-6126019883)）。
 
-### 5.2 录屏验证与功能演示
+### 录屏验证与功能演示
 
 正式录屏按以下顺序现场执行并展示结果（详见 [命令与时间点](reports/verification.md) · [主干 CI](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/47060624266)）：
 
@@ -74,7 +74,7 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 > 图 1　正式录屏 `00:42`，主干 `7434287` 执行 `make check` 退出码为 `0`。[接口、前后端和重点测试截图](reports/verification.md#录屏测试截图)
 
-### 5.3 录后补测与待闭环项
+### 录后补测与待闭环项
 
 - **录屏后补测（非视频内命令）**：
   - **性能基线**：关键词检索 P95 为 **223.69 ms**、成功吞吐 **162.14 次/s**（[性能与执行计划](reports/bench.md)）。
