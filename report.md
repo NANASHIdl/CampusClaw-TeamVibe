@@ -18,7 +18,7 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 ## 2. AI 写了什么
 
-本组的代码、规约与项目文档初稿由 AI 生成，组员负责评审、定稿和验收。
+本组的代码、规约由 AI 生成，组员负责评审、定稿和验收，此外也借助AI产出了以下几类文件：
 
 - **规则与审查流程**记录了班级隔离、密钥管理、代码分层、命名和提交约定，并把规约覆盖、授权、迁移和门禁检查写成可逐项执行的审查流程。[AGENTS.md](AGENTS.md) · [.cursor/rules/backend.mdc](.cursor/rules/backend.mdc) · [.cursor/rules/security.mdc](.cursor/rules/security.mdc) · [.cursor/rules/review.mdc](.cursor/rules/review.mdc) · [skills/review-change/SKILL.md](skills/review-change/SKILL.md)
 - **接口用例与问答评测**覆盖非法参数 400、未登录 401、跨班资料 404，以及同一练习重复提交时同答返回 200、异答返回 409。问答评测用确定性模型替身检查出处、无依据和跨班等场景，归档结果为 20/20 通过。[backend/tests/api/](backend/tests/api/) · [backend/tests/api/quiz_attempts/test_post.py](backend/tests/api/quiz_attempts/test_post.py) · [scripts/verify_lesson34.py](scripts/verify_lesson34.py) · [backend/tests/eval/cases.jsonl](backend/tests/eval/cases.jsonl) · [docs/eval/2026-12-01-answer-v1.md](docs/eval/2026-12-01-answer-v1.md)
