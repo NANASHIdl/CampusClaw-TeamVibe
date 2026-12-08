@@ -1,8 +1,6 @@
 # 项目报告 · CampusClaw · TeamVibe
 
-| 项目 | 内容 |
 | --- | --- |
-| 仓库与验收版本 | [NANASHIdl/CampusClaw-TeamVibe](https://github.com/NANASHIdl/CampusClaw-TeamVibe)，主干提交 [`7434287`](https://github.com/NANASHIdl/CampusClaw-TeamVibe/commit/743428705ea79b16f0fd6b061069bba67efb8f77) |
 | 项目 | 基于CampusClaw原型的教研智能体系统 |
 | 孔文骏 · `NANASHIdl` | 流式答疑、技能与 MCP，负责 `backend/app/services/assistant/`、`mcp-server/` 及并发修订 `4877ab8`。 |
 | 刘锦涛 · `swimmingln7` | 讲义自测出题与判分 `191efd3`、资料详情接入 `e64eb13`，以及筛选、分页与助手的评审修订。 |
