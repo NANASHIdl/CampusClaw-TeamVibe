@@ -18,7 +18,7 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 ## 2. AI 写了什么
 
-代码与规约由 AI 生成，组员负责评审和验收。AI 还编写规则与按场景流程（如审查流程）（[`AGENTS.md`](AGENTS.md)、[`skills/review-change/SKILL.md`](skills/review-change/SKILL.md)），补充接口用例和评测（[`backend/tests/api/`](backend/tests/api/)、[`docs/eval/2026-12-01-answer-v1.md`](docs/eval/2026-12-01-answer-v1.md)），整理评审和风险记录（[`reports/review-01.md`](reports/review-01.md)、[`reports/risk-concurrency.md`](reports/risk-concurrency.md)），编排本机验证和 CI（[`Makefile`](Makefile)、[`.github/workflows/check.yml`](.github/workflows/check.yml)、[`scripts/verify_lesson34.py`](scripts/verify_lesson34.py)），并编写启动说明与检索压测（[`README.md`](README.md)、[`reports/bench-search.py`](reports/bench-search.py)）。接口入口、业务逻辑、数据库、公共函数、错误处理、安全和性能的逐项核查问题、方法、判据与结果见 [七类核查清单](reports/qa-checklist.md)。
+代码与规约由 AI 生成，组员负责评审和验收。除此之外还利用codex编写规则与按场景流程（如审查流程）（[`AGENTS.md`](AGENTS.md)、[`skills/review-change/SKILL.md`](skills/review-change/SKILL.md)），补充接口用例和评测（[`backend/tests/api/`](backend/tests/api/)、[`docs/eval/2026-12-01-answer-v1.md`](docs/eval/2026-12-01-answer-v1.md)），整理评审和风险记录（[`reports/review-01.md`](reports/review-01.md)、[`reports/risk-concurrency.md`](reports/risk-concurrency.md)），编排本机验证和 CI（[`Makefile`](Makefile)、[`.github/workflows/check.yml`](.github/workflows/check.yml)、[`scripts/verify_lesson34.py`](scripts/verify_lesson34.py)），并编写启动说明与检索压测（[`README.md`](README.md)、[`reports/bench-search.py`](reports/bench-search.py)）。接口入口、业务逻辑、数据库、公共函数、错误处理、安全和性能的逐项核查问题、方法、判据与结果见 [七类核查清单](reports/qa-checklist.md)。
 
 ## 3. 审核记录
 
