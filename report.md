@@ -20,7 +20,7 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 本组的代码、规约由 AI 生成，组员负责评审、定稿和验收，此外也借助AI产出了以下几类文件：
 
-- **规则与审查流程**记录了班级隔离、密钥管理、代码分层、命名和提交约定，并把规约覆盖、授权、迁移和门禁检查写成可逐项执行的审查流程。[AGENTS.md](AGENTS.md) · [.cursor/rules/backend.mdc](.cursor/rules/backend.mdc) · [.cursor/rules/security.mdc](.cursor/rules/security.mdc) · [.cursor/rules/review.mdc](.cursor/rules/review.mdc) · [skills/review-change/SKILL.md](skills/review-change/SKILL.md)
+- **规则与技能**记录了班级隔离、密钥管理、代码分层、命名和提交约定，并把规约覆盖、授权、迁移和门禁检查写成可逐项执行的审查流程。[AGENTS.md](AGENTS.md) · [.cursor/rules/backend.mdc](.cursor/rules/backend.mdc) · [.cursor/rules/security.mdc](.cursor/rules/security.mdc) · [.cursor/rules/review.mdc](.cursor/rules/review.mdc) · [skills/review-change/SKILL.md](skills/review-change/SKILL.md)
 - **接口用例与问答评测**覆盖非法参数 400、未登录 401、跨班资料 404，以及同一练习重复提交时同答返回 200、异答返回 409。问答评测用确定性模型替身检查出处、无依据和跨班等场景，归档结果为 20/20 通过。[backend/tests/api/](backend/tests/api/) · [backend/tests/api/quiz_attempts/test_post.py](backend/tests/api/quiz_attempts/test_post.py) · [scripts/verify_lesson34.py](scripts/verify_lesson34.py) · [backend/tests/eval/cases.jsonl](backend/tests/eval/cases.jsonl) · [docs/eval/2026-12-01-answer-v1.md](docs/eval/2026-12-01-answer-v1.md)
 - **评审记录初稿**整理了讲义自测、作答进度、结果筛选、切片分页、助手与 MCP 拆分和 SSE 收尾的核查对象、判据与复验结果，组员复核后定稿。[reports/review-01.md](reports/review-01.md) · [review-02.md](reports/review-02.md) · [review-03.md](reports/review-03.md) · [review-04.md](reports/review-04.md) · [review-05.md](reports/review-05.md) · [review-06.md](reports/review-06.md)
 - **高风险三查记录**写明并发重复入班、唯一键冲突回滚、跨班访问与私有练习的核查方法、通过判据和实测结果。[reports/risk-concurrency.md](reports/risk-concurrency.md) · [reports/risk-transaction.md](reports/risk-transaction.md) · [reports/risk-authz.md](reports/risk-authz.md)
