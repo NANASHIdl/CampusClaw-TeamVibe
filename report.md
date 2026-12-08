@@ -52,15 +52,34 @@ CampusClaw 帮助高校课程的教师集中维护本班讲义，让学生在本
 
 ## 5. 门禁与演示
 
-`main` 启用了分支保护，GitHub Actions 对 PR 运行 `make check` 并单独审计生产依赖。PR #1 首轮依赖审计因 `dnspython` 漏洞退出 1，锁定到修复版本 `2.9.2` 后复跑通过，经组员批准合入。[失败跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46564265571) · [通过跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46565117726) · [批准记录](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/1#pullrequestreview-6126019883)
+### 5.1 CI 门禁与“先红后绿”记录
 
-录屏先核对提交与 `/health`，再执行 `python scripts/verify_lesson34.py`、`make check`、重点 `pytest`、额外 `make spec-validate` 和事务静态检查，随后展示上传、检索、出处和自测。实机接口 **28/28**，`make check` 退出 **0**，后端 **230** 项、前端 **54** 项通过，同一提交的自动浏览器 E2E 目标空跑。[命令与时间点](reports/verification.md) · [主干 CI](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/47060624266)
+- **分支与门禁策略**：`main` 分支已启用分支保护；GitHub Actions 对每个 PR 自动执行 `make check`，并单独运行生产依赖安全审计。
+- **先红后绿实证（PR #1）**：
+  - **拦截（红）**：首轮依赖审计检出 `dnspython` 漏洞，退出码为 `1`（[失败跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46564265571)）。
+  - **修复与合入（绿）**：锁定 `dnspython==2.9.2` 后复跑通过（[通过跑次](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/46565117726)），经组员批准合入（[批准记录](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/1#pullrequestreview-6126019883)）。
+
+### 5.2 录屏验证与功能演示
+
+正式录屏按以下顺序现场执行并展示结果（详见 [命令与时间点](reports/verification.md) · [主干 CI](https://github.com/NANASHIdl/CampusClaw-TeamVibe/actions/runs/47060624266)）：
+
+1. **环境核对**：确认当前提交与 `/health` 服务状态。
+2. **验证命令执行**：
+   - `python scripts/verify_lesson34.py`：实机接口 **28/28** 通过。
+   - `make check`：全量退出码 **`0`**，其中后端 **230** 项、前端 **54** 项通过（注：同一提交的自动浏览器 E2E 目标为空跑）。
+   - **专项补充检查**：运行重点 `pytest`、额外 `make spec-validate` 与事务静态检查。
+3. **核心功能演示**：登录系统依次操作**资料上传 → 检索 → 回答出处核对 → 讲义自测**。
 
 ![正式录屏 00:42，终端显示 make check 全部通过、退出码为 0](reports/recording-20261207/screenshots/make-check-exit-0.png)
 
-图 1　正式录屏 00:42，主干 `7434287` 的 `make check` 退出码为 `0`。[接口、前后端和重点测试截图](reports/verification.md#录屏测试截图)
+> 图 1　正式录屏 `00:42`，主干 `7434287` 执行 `make check` 退出码为 `0`。[接口、前后端和重点测试截图](reports/verification.md#录屏测试截图)
 
-录制后补测关键词检索 P95 **223.69 ms**、成功吞吐 **162.14 次/s**，后端语句与分支综合覆盖率 **71%**。性能与覆盖率阈值尚未纳入 CI，配置的正式模型仍需成功推理复验。[性能与执行计划](reports/bench.md) · [覆盖率](reports/coverage.md)
+### 5.3 录后补测与待闭环项
+
+- **录屏后补测（非视频内命令）**：
+  - **性能基线**：关键词检索 P95 为 **223.69 ms**、成功吞吐 **162.14 次/s**（[性能与执行计划](reports/bench.md)）。
+  - **测试覆盖率**：后端语句与分支综合覆盖率 **71%**（[覆盖率](reports/coverage.md)）。
+- **尚未闭环项**：上述性能与覆盖率阈值尚未纳入 CI 卡点；配置好的正式外部模型仍需成功推理复验。
 
 ## 6. 复盘
 
