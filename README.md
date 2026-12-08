@@ -6,9 +6,7 @@
 
 ## 当前状态（先读这一段）
 
-本仓库已实现**第 1–4 课**的范围：登录与服务端会话、角色与班级隔离、教师上传入库、
-切片与向量入库、三种模式的班级内检索。**第 5 课起的能力（助手对话、技能开关、MCP、
-作业批改）尚未实现**，对应路由返回 501 `1500`。
+项目已交付班内知识库、带出处的流式答疑、智能体与技能管理、MCP 工具调用和讲义自测。登录页提供 11 步样例演示。教师作业批改列在本期规约的范围外。
 
 | 部分 | 状态 | 位置 |
 | --- | --- | --- |
@@ -19,12 +17,13 @@
 | 应用骨架（FastAPI + Vue3 可启动的壳） | ✅ 已落地 | `backend/`、`frontend/`、`Dockerfile.api`、`Dockerfile.web`、`docker-compose.yml` |
 | 第 3 课：认证、角色、班级隔离、上传入库 | ✅ 已实现 | `backend/app/services/auth.py`、`classroom.py`、`materials.py` |
 | 第 4 课：切片、嵌入、三模式检索、出处回溯 | ✅ 已实现 | `backend/app/services/chunking.py`、`retrieval.py`、`ingest.py` |
-| 前端：登录 / 资料列表与详情 / 检索 | ✅ 已实现 | `frontend/src/views/` |
-| 第 5–6 课：助手对话、技能、MCP | ⬜ 未开始 | 路由返回 501 `1500` |
-| 容器内验收（五服务 + 六条判据 + 降级） | ✅ 已通过 | 证据见 `docs/changes/2026-11-05-lesson3-4-implementation.md` |
-| 骨架标签 `v0.0.1-skeleton` | 🟡 可打 | 验收已通过，尚未执行 `make tag-skeleton` |
+| 第 5–6 课：流式问答与出处、智能体、技能、MCP | ✅ 已合入 | [助手与 MCP 验证记录](docs/changes/2026-12-01-am-s18-closeout.md) |
+| 讲义自测、错题筛选、长讲义切片分页 | ✅ 已合入 | [讲义自测](docs/changes/2026-12-02-lecture-quiz.md)、[资料切片分页](docs/changes/2026-12-02-material-chunk-pages.md) |
+| 测试账号一键填入和 11 步样例演示 | ✅ 已合入 | [一键演示](docs/changes/2026-12-03-presentation-entry.md) |
+| 当前主干的容器验收与待交接事项 | 已记录 | [开发收尾核验](docs/changes/2026-12-07-development-closeout.md) |
+| 骨架标签 `v0.0.1-skeleton` | 待发布 | 需确认骨架提交与对应验收记录 |
 
-`docs/lesson-07/01-checklist.md` 逐条记录了哪一项已完成、哪一项还空着，不做粉饰。
+`docs/lesson-07/01-checklist.md` 保存骨架阶段的历史验收清单。
 
 ## 给谁用、解决什么问题、比现有做法好在哪
 
@@ -89,11 +88,11 @@ docker compose start qdrant
 
 - 入口：`http://localhost:8080`（端口取自 `.env` 的 `WEB_PORT`）
 - 健康检查：`GET /health`，返回版本、时间、`db` / `qdrant` / `llm` 三项依赖连通状态
-- 未实现的业务路由：501 `{"code":1500,"message":"未实现"}`，不是 404
 - 门禁：`make check`（14 项），任一子项非零退出码即未通过
 - 只跑文档与规约相关的门禁：`make check-docs`（5 项）
 - 不装 Docker 只跑后端：`cd backend && pip install -r requirements.lock && pytest -q tests`
 - 只跑前端：`cd frontend && npm ci && npx vitest run`（类型检查 `npx vue-tsc --noEmit`）
+- 只跑样例演示浏览器验收：`cd frontend && npm ci && npx playwright install chromium && npx playwright test`。Linux 缺少浏览器系统依赖时使用 `npx playwright install --with-deps chromium`。
 
 密钥只放在各人本机的 `.env`：不进代码、不进镜像层、不进前端产物、不进版本历史。轮换步骤见 `docs/specs/03-安全开发规范.md` §3。
 
@@ -136,9 +135,9 @@ docker compose start qdrant
 ├── backend/                     # FastAPI：app/{api,services,repositories,models,schemas,core,integrations}
 │   ├── app/main.py              # 装配顺序 Settings → 日志 → 中间件 → 异常处理器 → 路由
 │   ├── app/api/v1/health.py     # /health、/health/live、/health/ready（免认证，不走信封）
-│   ├── migrations/              # Alembic（骨架期无迁移）
-│   └── tests/                   # pytest：健康检查、空壳 501、404 信封、request_id
-├── frontend/                    # Vue3 + Element Plus + Vite，仅 /health 探活页
+│   ├── migrations/              # Alembic 数据库迁移
+│   └── tests/                   # pytest 单元测试、接口测试与助手评测
+├── frontend/                    # Vue3 + Element Plus + Vite
 │   ├── src/styles/tokens.scss   # 间距 8/16/24/32、字号 14/16/20、Element Plus 变量覆盖
 │   └── nginx.conf               # 反代 /api/ 与 /health 到 api:8000，不服务 uploads/
 ├── Dockerfile.api               # 只用 requirements.lock，非 root 运行

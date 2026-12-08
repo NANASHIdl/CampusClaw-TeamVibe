@@ -14,4 +14,6 @@
 
 ## 评审与回滚
 
-KNmuku 的独立评审和设备验收待完成。回滚本提交移除启动入口和界面接入。
+- swimmingln7 批准 PR #34，Chromium 复审走完 11 步，第 10 步首轮一问一答，业务请求为 0，54 项前端测试和生产构建通过。合并提交为 `7434287`。[PR #34](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/34)
+- 2026-12-07 将上述路径写成 `frontend/e2e/presentation.spec.ts`，补验追问的讲义出处和重开后的四条历史。Vite 与 Docker Web 各通过 1 次。指派给 KNmuku 的设备验收待记录。[本机验收](2026-12-07-development-closeout.md#本轮验收)
+- 回滚本提交移除启动入口和界面接入。

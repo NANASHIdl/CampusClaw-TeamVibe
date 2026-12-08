@@ -14,4 +14,6 @@
 
 ## 评审与回滚
 
-先评审和合并后端 PR，再把页面 PR 目标调整到 `main` 运行完整 GitHub 门禁。回滚页面变更会移除资料详情内的入口，后端已有的练习与成绩可保留。
+- PR #26 获 KNmuku 批准并合入 `main`，合并提交为 `5cdccc0`。OpenSpec 任务 2.3 的独立复验已有证据。[PR #26](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/26)
+- 2026-12-02 的独立复验从 `5cdccc0` 建立独立工作区，按 README 配置并启动 Docker Compose。`/health` 返回 HTTP 200。学生选择 2 道单选、2 道填空和 2 道简答，提交后客观题得分 4/4，六题的切片出处逐条与讲义原文核对一致。刷新后成绩、作答、参考答案及出处均可恢复。[独立实机验收](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/26#issuecomment-7342644843)
+- 回滚页面变更会移除资料详情内的入口，后端已有的练习与成绩可保留。

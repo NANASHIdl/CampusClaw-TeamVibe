@@ -1,0 +1,10 @@
+原记录 L21: 743428705ea79b16f0fd6b061069bba67efb8f77
+原记录 L38: {"status":"ok","version":"0.0.1-video","commit":"7434287","time":"2026-12-07T14:42:10.493Z","deps":{"db":"up","qdrant":"up","
+原记录 L39: llm":"up"}}
+原记录 L41: health exit=0
+原记录 L98: lesson34 exit=0
+原记录 L105: make check exit=0
+原记录 L138: risk-tests exit=0
+原记录 L209: extra-specs exit=0
+原记录 L212: 仓储层 commit/rollback 调用命中数：0
+原记录 L217: 结束时间: 20261207224444
