@@ -1,5 +1,5 @@
 # 项目报告 · CampusClaw · TeamVibe
-
+| 项目 | 内容 |
 | --- | --- |
 | 项目 | 基于CampusClaw原型的教研智能体系统 |
 | 孔文骏 · `NANASHIdl` | 流式答疑、技能与 MCP，负责 `backend/app/services/assistant/`、`mcp-server/` 及并发修订 `4877ab8`。 |
