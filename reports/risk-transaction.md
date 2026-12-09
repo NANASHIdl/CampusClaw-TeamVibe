@@ -23,3 +23,4 @@
 - 脚本核查通过：`backend/app/repositories/` 中 0 处 `commit()`/`rollback()`，`bash scripts/layout-check.sh` 全部通过。
 - `ingest.py` 严格把文件读取、切分、`embed_texts` 和 `vectorstore.upsert` 放在 `session_scope()` 事务外执行，仅以短事务写切片与更新 `status`；`materials.py` 上传失败会清理已写盘文件并 `rollback()`。
 - **人工确认补充**：在排查 `classroom.py::join_class` 与 `auth.py::_record_failure` 时，明确写入「`IntegrityError` 捕获后必须先 `await session.rollback()` 再开启后续查询/重试」的实现约束，并通过 `backend/tests/unit/test_concurrency_guards.py` 断言 `rollback()` 调用次数为 1（已避免 session 进入 `PendingRollbackError` 污染态）。
+- 2026-12-07 正式实测中，仓储层静态检查为 0 处调用，回滚相关重点用例通过，`make check` 包含数据库迁移降级与重新升级。静态检查的覆盖范围是仓储层调用位置，故障回滚证据来自用例。[静态检查](recording-20261207/transaction-static.txt) · [测试日志](recording-20261207/risk-tests.txt) · [迁移日志](recording-20261207/make-check.txt)

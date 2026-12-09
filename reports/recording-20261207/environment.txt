@@ -1,0 +1,13 @@
+CampusClaw local Docker verification
+Revision: 743428705ea79b16f0fd6b061069bba67efb8f77
+
+Started (UTC): 2026-12-07T14:42:49Z
+Python 3.12.16
+v22.23.5
+10.9.9
+GNU Make 4.4.1
+1.15.0
+8.21.2
+
+Command: make check
+

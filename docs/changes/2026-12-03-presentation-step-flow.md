@@ -13,4 +13,6 @@
 
 ## 评审与回滚
 
-KNmuku 的独立评审与启动验收待完成。回滚时按页面接入、流程、浏览器样例三层的逆序处理。
+- swimmingln7 批准 PR #33，并在 Chromium 中分别提前打开检索与提问页，修复后走完 11 步。合并提交为 `852fe32`。[PR #33](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/33)
+- 2026-12-07 本机 Playwright 复验 Vite 和 Docker Web 的 11 步流程通过。临时禁用重复导航后的页面恢复逻辑时测试失败，恢复后通过。指派给 KNmuku 的启动验收待记录。[本机验收](2026-12-07-development-closeout.md#本轮验收)
+- 回滚时按页面接入、流程、浏览器样例三层的逆序处理。

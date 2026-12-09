@@ -22,3 +22,4 @@
 - `bash scripts/layout-check.sh` 通过，确认所有 `api/v1/*.py` 路由均已声明准入。
 - `chunks.list_by_material` 与 `quiz_attempts.get_owned` 均在 SQL `WHERE` 带齐 `class_id`（后者同时带 `created_by` 与 `Material.deleted_at IS NULL`）；`materials.resolve_file` 先走 `get_material` 归属校验再读取本地文件。
 - **人工确认补充**：核查 `POST /api/v1/classes/join` 时补充 `backend/tests/api/classes/test_join.py` 中的未认证拦截（401 `1101`）与未知入班码拦截（404 `1301`，防枚举班级），作为 `CR-04` / `CR-05` 自动化回归用例。
+- 2026-12-07 正式实测中，跨班与不存在的资料均返回 404，响应体除 `request_id` 外一致，修改查询的 `class_id` 不改变检索范围。私有练习和资料删除后的访问限制在重点接口用例中通过。[真实接口日志](recording-20261207/lesson34.txt) · [重点用例](recording-20261207/risk-tests.txt)

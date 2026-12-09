@@ -57,3 +57,9 @@ curl -s localhost:8080/health
 | 日期 | 评审人 | 机器 | 结论 | 备注 |
 | --- | --- | --- | --- | --- |
 | — | — | — | 待执行 | 骨架未落地，无法启动；第 1 组完成后执行 |
+
+## 后续版本的独立验收
+
+2026-12-02，讲义自测 PR #26 在合并提交 `5cdccc0` 上已有独立工作区和 Docker Compose 验收记录。`/health` 返回 HTTP 200，验收者完成六题，逐题核对出处并验证刷新恢复。这条记录适用于讲义自测的交付版本。上方验收表对应历史骨架提交。[PR #26 独立实机验收](https://github.com/NANASHIdl/CampusClaw-TeamVibe/pull/26#issuecomment-7342644843)
+
+后续 PR 的评审结果、本机功能实测和仍需组员填写的独立验收记录见 [开发收尾核验](../changes/2026-12-07-development-closeout.md#开放任务及交接)。
